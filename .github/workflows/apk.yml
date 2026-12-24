@@ -1,0 +1,41 @@
+name: APK
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Makassar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test --update-goldens
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          cache: true
+      - run: flutter build apk --release --target-platform android-arm64,android-arm
+      # Belum ditandatangani, jadi belum bisa dipasang. Lihat docs/membuat-apk.md.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-belum-ditandatangani
+          path: build/app/outputs/flutter-apk/*.apk
+          retention-days: 7
