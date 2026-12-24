@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/cadangan.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'logo.dart';
 
 /// Menutup seluruh aplikasi dengan PIN, termasuk layar yang sedang terbuka.
 class GerbangPin extends StatefulWidget {
@@ -156,6 +157,16 @@ class _PapanPinState extends State<PapanPin> {
           padding: const EdgeInsets.all(28),
           child: Column(
             children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: Warna.hijau,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const LogoJejak(72),
+              ),
+              const SizedBox(height: 18),
               Text(widget.judulnya, textAlign: TextAlign.center, style: judul(28)),
               const SizedBox(height: 8),
               Text(widget.ket, textAlign: TextAlign.center, style: isi(16)),
@@ -166,14 +177,9 @@ class _PapanPinState extends State<PapanPin> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     for (var i = 0; i < 4; i++)
-                      Container(
-                        width: 20,
-                        height: 20,
-                        margin: const EdgeInsets.symmetric(horizontal: 9),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i < _pin.length ? Warna.kuning : const Color(0xFFC3D3C9),
-                        ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                        child: Tapak(i < _pin.length ? Warna.kuning : const Color(0xFFC3D3C9)),
                       ),
                   ],
                 ),

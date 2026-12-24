@@ -13,9 +13,10 @@ import 'belajar.dart';
 import 'catat_uang.dart';
 import 'catatan.dart';
 import 'curah.dart';
-import 'impian.dart';
+import 'foto_impian.dart';
 import 'izin.dart';
 import 'kebiasaan.dart';
+import 'laporan.dart';
 import 'latihan.dart';
 import 'lembar.dart';
 import 'lokasi.dart';
@@ -153,7 +154,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
             if (nyala(BagianUtama.uang)) ..._uang(),
             if (nyala(BagianUtama.jadwal)) ...[
               _Judul('Jadwalmu', [
-                ('Seminggu', false, () => buka(context, LayarMinggu(p))),
+                ('Minggu ini', false, () => buka(context, LayarMinggu(p))),
                 (
                   'Tambah',
                   true,
@@ -192,7 +193,12 @@ class _LayarHariIniState extends State<LayarHariIni> {
         ),
       for (final (i, c) in semat.indexed) ...[
         if (i > 0) const SizedBox(height: 10),
-        KartuCatatan(c, besar: true, tap: () => buka(context, BukaCatatan(p, c.tanggal))),
+        KartuCatatan(
+          c,
+          besar: true,
+          tanggalDiAtas: true,
+          tap: () => buka(context, BukaCatatan(p, c.tanggal)),
+        ),
       ],
     ];
   }
@@ -212,7 +218,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
     );
     return [
       _Judul('Uang hari ini', [
-        ('Semua', false, () => buka(context, LayarTransaksi(p))),
+        ('Laporan', false, () => buka(context, LayarLaporan(p, harian: true))),
         ('Catat', true, () => buka(context, CatatKeluar(p))),
       ]),
       Kotak(
@@ -269,31 +275,8 @@ class _LayarHariIniState extends State<LayarHariIni> {
     DaftarBelajar(p),
   ];
 
-  Widget _impian(Impian i) => Padding(
-    padding: const EdgeInsets.only(top: 18),
-    child: Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: () => buka(context, LayarSatuImpian(p, i.id)),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Menuju ${i.nama}', style: isi(16, tebal: 700)),
-              Text(ringkasImpian(p, i), style: isi(14, warna: Warna.teksRedup)),
-              if (i.biaya > 0) ...[
-                const SizedBox(height: 10),
-                Batang(p.uang.tabungan(i.id) / i.biaya, const Color(0xFF3A8A70)),
-              ],
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
+  Widget _impian(Impian i) =>
+      Padding(padding: const EdgeInsets.only(top: 18), child: KartuImpian(p, i));
 
   Widget _sholat(Waktu w, DateTime masuk) {
     final s = p.catatan['${kunciTanggal(p.hariIni)}/${w.index}'];
@@ -420,7 +403,7 @@ class _Judul extends StatelessWidget {
         for (final (nama, tambah, tap) in aksi)
           TextButton.icon(
             onPressed: tap,
-            icon: tambah ? const Icon(Icons.add, size: 20) : null,
+            icon: tambah ? const Ikon(Bentuk.tambah, size: 20) : null,
             label: Text(nama, style: isi(15, tebal: 700)),
           ),
       ],

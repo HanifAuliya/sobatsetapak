@@ -10,8 +10,15 @@ import 'umum.dart';
 
 /// Satu tulisan. Warnanya mengikuti suasana hati.
 class KartuCatatan extends StatelessWidget {
-  const KartuCatatan(this.c, {super.key, required this.tap, this.besar = false});
+  const KartuCatatan(
+    this.c, {
+    super.key,
+    required this.tap,
+    this.besar = false,
+    this.tanggalDiAtas = false,
+  });
   final Curah c;
+  final bool tanggalDiAtas;
   final VoidCallback tap;
 
   /// Untuk catatan tersemat, yang boleh tampil seluruhnya.
@@ -19,6 +26,7 @@ class KartuCatatan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tanggal = Text(tanggalPanjang(DateTime.parse(c.tanggal)), style: isi(14));
     final semua = besar && c.semat == Semat.semua && c.lanjutan.isNotEmpty;
     return Material(
       color: latarSuasana[c.suasana],
@@ -34,7 +42,8 @@ class KartuCatatan extends StatelessWidget {
               Row(
                 children: [
                   Wajah(c.suasana, ukuran: 32),
-                  const Spacer(),
+                  const SizedBox(width: 8),
+                  Expanded(child: tanggalDiAtas ? tanggal : const SizedBox()),
                   if (besar) const Icon(Icons.push_pin, size: 18, color: Warna.teks),
                 ],
               ),
@@ -46,8 +55,7 @@ class KartuCatatan extends StatelessWidget {
                 style: judul(besar ? 23 : 18),
               ),
               if (semua) ...[const SizedBox(height: 8), Text(c.lanjutan, style: isi(16))],
-              const SizedBox(height: 10),
-              Text(tanggalPanjang(DateTime.parse(c.tanggal)), style: isi(14)),
+              if (!tanggalDiAtas) ...[const SizedBox(height: 10), tanggal],
             ],
           ),
         ),
@@ -146,17 +154,17 @@ class _BukaCatatanState extends State<BukaCatatan> {
                     children: [
                       Row(
                         children: [
-                          _bulat('Tutup', Icons.close, () => Navigator.pop(context)),
+                          _bulat('Tutup', Bentuk.silang, () => Navigator.pop(context)),
                           const Spacer(),
                           _bulat(
                             'Catatan sebelumnya',
-                            Icons.chevron_left,
+                            Bentuk.kiri,
                             i < urut.length - 1 ? () => geser(1) : null,
                           ),
                           const SizedBox(width: 8),
                           _bulat(
                             'Catatan berikutnya',
-                            Icons.chevron_right,
+                            Bentuk.kanan,
                             i > 0 ? () => geser(-1) : null,
                           ),
                         ],
@@ -235,7 +243,7 @@ class _BukaCatatanState extends State<BukaCatatan> {
     ),
   );
 
-  Widget _bulat(String nama, IconData ikon, VoidCallback? tap) => IconButton.filled(
+  Widget _bulat(String nama, Bentuk ikon, VoidCallback? tap) => IconButton.filled(
     tooltip: nama,
     onPressed: tap,
     style: IconButton.styleFrom(
@@ -243,7 +251,7 @@ class _BukaCatatanState extends State<BukaCatatan> {
       foregroundColor: Warna.teks,
       minimumSize: const Size(44, 44),
     ),
-    icon: Icon(ikon),
+    icon: Ikon(ikon),
   );
 }
 

@@ -9,6 +9,7 @@ import '../pengendali.dart';
 import '../tema.dart';
 import 'catat_uang.dart';
 import 'curah.dart';
+import 'foto_impian.dart';
 import 'impian.dart';
 import 'kebiasaan.dart';
 import 'latihan.dart';
@@ -29,7 +30,7 @@ class LayarSetapak extends StatelessWidget {
       builder: (context, _) {
         final h = p.hariIni;
         final u = p.diri.utama;
-        final cek = cekMinggu(p);
+        final kurang = _termudah(cekMinggu(p));
         final aktif = p.diri.impian.where((i) => i.aktif).toList();
         final fokus = p.diri.fokus[kunciBulan(h)];
         return ListView(
@@ -45,32 +46,43 @@ class LayarSetapak extends StatelessWidget {
                 isinya: TombolBesar('Tulis impian', tap: () => buka(context, FormImpian(p))),
               )
             else
-              GestureDetector(
-                onTap: () => buka(context, LayarSatuImpian(p, u.id)),
-                child: KartuHijau(
-                  atas: 'Impian utamamu',
-                  besar: u.nama,
-                  bawah: ringkasImpian(p, u),
-                  isinya: u.biaya > 0
-                      ? Batang(p.uang.tabungan(u.id) / u.biaya, Warna.kuning, dasar: Warna.hijau)
-                      : null,
-                ),
-              ),
+              KartuImpian(p, u),
             const SizedBox(height: 14),
             Kartu([
               BarisMenu(
                 'Semua impian',
                 aktif.isEmpty ? 'Belum ada' : aktif.map((i) => i.nama).join(', '),
                 () => buka(context, LayarImpian(p)),
-              ),
-              BarisMenu(
-                'Cek minggu ini',
-                cek.every((c) => c.aman)
-                    ? 'Semua aman'
-                    : '${cek.firstWhere((c) => !c.aman).nama} masih bisa dikejar',
-                () => buka(context, LayarCekMinggu(p)),
+                kanan: aktif.isEmpty ? '' : '${aktif.length}',
               ),
             ]),
+            const SizedBox(height: 14),
+            Material(
+              color: Warna.kuning,
+              borderRadius: BorderRadius.circular(28),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(28),
+                onTap: () => buka(context, LayarCekMinggu(p)),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Cek minggu ini', style: isi(15, tebal: 600)),
+                      const SizedBox(height: 4),
+                      Text(
+                        kurang == null
+                            ? 'Semua aman, pertahankan'
+                            : kurang.nama == 'Infaq'
+                            ? 'Belum ada infaq, masih sempat sampai Minggu'
+                            : '${kurang.nama} masih bisa dikejar sampai Minggu',
+                        style: judul(25),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             const SubJudul('Evaluasi bulanan'),
             Kartu([
               for (var i = 0; i < 3; i++)
@@ -82,7 +94,7 @@ class LayarSetapak extends StatelessWidget {
                     f != null
                         ? 'Fokusnya: ${f.toLowerCase()}'
                         : i == 0
-                        ? 'Masih berjalan'
+                        ? 'Masih berjalan, ${h.day} dari ${DateTime(h.year, h.month + 1, 0).day} hari'
                         : 'Lihat rekapnya',
                     () => buka(context, LayarEvaluasi(p, b)),
                   );
@@ -90,23 +102,44 @@ class LayarSetapak extends StatelessWidget {
             ]),
             if (fokus != null) ...[
               const SubJudul('Fokus bulan ini'),
-              Kotak(Text(fokus, style: judul(20)), warna: Warna.kuning),
+              Kartu([_fokus(fokus)]),
             ],
           ],
         );
       },
     ),
   );
+
+  /// Kalau fokusnya sama dengan salah satu kebiasaan, hitungannya ikut tampil.
+  Widget _fokus(String f) {
+    final h = p.hariIni;
+    final k = p.kebiasaan
+        .where((k) => f.toLowerCase().startsWith(k.nama.toLowerCase()))
+        .firstOrNull;
+    final hari = k == null
+        ? <DateTime>[]
+        : hariDi(DateTime(h.year, h.month), h).where(k.pada).toList();
+    final n = hari.where((x) => p.semuaHasil[kunciTanggal(x)]?.containsKey(k!.id) ?? false).length;
+    return hari.isEmpty
+        ? BarisNilai(f, '')
+        : BarisNilai(f, '${n * 100 ~/ hari.length}%', ket: '$n dari ${hari.length} hari');
+  }
 }
 
+/// Infaq paling cepat dibereskan, jadi didahulukan.
+Cek? _termudah(List<Cek> d) =>
+    d.where((c) => !c.aman && c.nama == 'Infaq').firstOrNull ?? d.where((c) => !c.aman).firstOrNull;
+
 class Cek {
-  const Cek(this.nama, this.ket, this.aman, this.buka);
-  final String nama, ket;
+  const Cek(this.nama, this.ket, this.aman, this.aksi, this.buka);
+
+  /// Tulisan tombolnya kalau belum aman.
+  final String nama, ket, aksi;
   final bool aman;
   final Widget Function() buka;
 }
 
-/// Minggu ini dari Senin sampai hari ini. Yang belum aman ditaruh di depan.
+/// Minggu ini dari Senin sampai hari ini.
 List<Cek> cekMinggu(Pengendali p) {
   final h = p.hariIni;
   final senin = tambahHari(h, 1 - h.weekday);
@@ -124,12 +157,20 @@ List<Cek> cekMinggu(Pengendali p) {
       }
     }
     d.add(
-      Cek('Sholat wajib', '$isi dari $lewat sudah dicatat', isi == lewat, () => LayarTracker(p)),
+      Cek(
+        'Sholat wajib',
+        '$isi dari $lewat sudah dicatat',
+        isi == lewat,
+        'Catat',
+        () => LayarTracker(p),
+      ),
     );
   }
   if (p.uang.targetInfaq > 0) {
     final ada = p.uang.infaqMingguIni;
-    d.add(Cek('Infaq', ada ? 'Sudah ada' : 'Belum ada minggu ini', ada, () => LayarInfaq(p)));
+    d.add(
+      Cek('Infaq', ada ? 'Sudah ada' : 'Belum ada minggu ini', ada, 'Infaq', () => LayarInfaq(p)),
+    );
   }
   if (p.uang.adaJatah) {
     final ok = p.uang.sisaAman >= 0;
@@ -138,6 +179,7 @@ List<Cek> cekMinggu(Pengendali p) {
         'Uang',
         ok ? 'Belanja di bawah jatah harian' : 'Hari ini lewat ${rupiah(-p.uang.sisaAman)}',
         ok,
+        'Lihat',
         () => LayarTransaksi(p),
       ),
     );
@@ -148,7 +190,15 @@ List<Cek> cekMinggu(Pengendali p) {
     final n = jadwal.where((x) => p.semuaHasil[kunciTanggal(x)]?.containsKey(k.id) ?? false).length;
     // Hari ini belum lewat, jadi belum dihitung bolong.
     final wajib = jadwal.where((x) => x.isBefore(h)).length;
-    d.add(Cek(k.nama, '$n dari ${jadwal.length} hari', n >= wajib, () => LayarKebiasaan(p, k.id!)));
+    d.add(
+      Cek(
+        k.nama,
+        '$n dari ${jadwal.length} hari',
+        n >= wajib,
+        'Catat',
+        () => LayarKebiasaan(p, k.id!),
+      ),
+    );
   }
   final latihan = hari.where(p.diri.jadwalLatihan).toList();
   if (latihan.isNotEmpty) {
@@ -158,13 +208,14 @@ List<Cek> cekMinggu(Pengendali p) {
         'Workout',
         '$n dari ${latihan.length} jadwal',
         n >= latihan.where((x) => x.isBefore(h)).length,
-        () => LayarLatihan(p),
+        'Latihan',
+        () => LayarBadan(p),
       ),
     );
   }
   final malam = hari.where((x) => p.diri.curah.containsKey(kunciTanggal(x))).length;
-  d.add(Cek('Curah pikiran', '$malam malam menulis', malam > 0, () => LayarCurah(p)));
-  return [...d.where((c) => !c.aman), ...d.where((c) => c.aman)];
+  d.add(Cek('Curah pikiran', '$malam malam menulis', malam > 0, 'Tulis', () => TulisCurah(p)));
+  return d;
 }
 
 class LayarCekMinggu extends StatelessWidget {
@@ -177,11 +228,11 @@ class LayarCekMinggu extends StatelessWidget {
     final aman = d.where((c) => c.aman).length;
     final h = p.hariIni;
     final sisa = 7 - h.weekday;
-    final kurang = d.where((c) => !c.aman).firstOrNull;
+    final kurang = _termudah(d);
+    final a = tambahHari(h, 1 - h.weekday), b = tambahHari(h, sisa);
     return [
       KartuHijau(
-        atas:
-            '${tanggalPendek(tambahHari(h, 1 - h.weekday))} sampai ${tanggalPendek(tambahHari(h, sisa))}',
+        atas: '${a.month == b.month ? a.day : tanggalPendek(a)} sampai ${tanggalPendek(b)}',
         besar: '$aman dari ${d.length} aman',
         bawah: aman == d.length
             ? 'Minggu yang rapi. Pertahankan pelan-pelan.'
@@ -192,32 +243,69 @@ class LayarCekMinggu extends StatelessWidget {
       const SizedBox(height: 14),
       Kartu([
         for (final c in d)
-          BarisNilai(
-            c.nama,
-            '',
-            ket: c.ket,
-            tap: () => buka(context, c.buka()),
-            kanan: Icon(
-              c.aman ? Icons.check_circle : Icons.chevron_right,
-              color: c.aman ? const Color(0xFF3A8A70) : Warna.teks,
-            ),
-          ),
+          _BarisCek(c.nama, c.ket, aman: c.aman, tap: () => buka(context, c.buka()), aksi: c.aksi),
       ]),
       if (kurang != null) ...[
-        const SizedBox(height: 14),
-        TombolBesar(
-          'Mulai dari ${kurang.nama.toLowerCase()}',
-          tap: () => buka(context, kurang.buka()),
+        const SizedBox(height: 18),
+        Text(
+          kurang.nama == 'Infaq'
+              ? 'Satu yang paling gampang sekarang: infaq ${rupiah(p.uang.targetInfaq)}'
+                    '${p.uang.sisaPos(3) >= p.uang.targetInfaq ? ', uangnya sudah ada di pos Sedekah' : ''}.'
+              : 'Satu yang bisa dikerjakan sekarang: ${kecil(kurang.nama)}.',
+          style: isi(16),
         ),
+        const SizedBox(height: 18),
+        TombolBesar('${kurang.aksi} sekarang', tap: () => buka(context, kurang.buka())),
       ],
     ];
   });
 }
 
+class _BarisCek extends StatelessWidget {
+  const _BarisCek(this.nama, this.ket, {required this.aman, required this.tap, required this.aksi});
+  final String nama, ket, aksi;
+  final bool aman;
+  final VoidCallback tap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: tap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: aman ? Warna.kuning : null,
+              shape: BoxShape.circle,
+              border: aman ? null : Border.all(color: const Color(0xFF6E8A80), width: 2),
+            ),
+            child: aman ? const Ikon(Bentuk.centang, size: 18, color: Warna.teks) : null,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(nama, style: isi(16, tebal: 700)),
+                Text(ket, style: isi(14, warna: Warna.teksRedup)),
+              ],
+            ),
+          ),
+          if (!aman) ...[const SizedBox(width: 10), TombolKecil(aksi, tap, gelap: true)],
+        ],
+      ),
+    ),
+  );
+}
+
 const _warnaArah = {
   Arah.membaik: Warna.hijauMuda,
   Arah.tetap: Warna.garis,
-  Arah.menurun: Warna.oranye,
+  Arah.menurun: Color(0xFFF7B49C),
   Arah.belum: Warna.dasar,
 };
 const _namaArah = {
@@ -265,11 +353,17 @@ class _LayarEvaluasiState extends State<LayarEvaluasi> {
       const SizedBox(height: 10),
       KartuHijau(
         atas: berjalan ? 'Dibanding $lalu di tanggal yang sama' : 'Dibanding $lalu',
+        sorot: true,
         besar: banding.isEmpty ? 'Belum ada pembanding' : '$baik dari ${banding.length} membaik',
         bawah: berjalan ? 'Masih berjalan, ${h.day} dari ${ujung.day} hari' : null,
       ),
       const SubJudul('Tapak tiap hari'),
-      Kalender(_bulan, h, warna: (x) => warnaTingkat(c.tapak(x), terbanyak)),
+      Kalender(
+        _bulan,
+        h,
+        warna: (x) => warnaTingkat(c.tapak(x), terbanyak),
+        arti: ('Sedikit', 'Banyak'),
+      ),
       const SubJudul('Semua fitur'),
       if (e.isEmpty)
         const Keterangan('Belum ada catatan di bulan ini.')
@@ -320,39 +414,32 @@ class _LayarEvaluasiState extends State<LayarEvaluasi> {
         ]),
       if (membaik.isNotEmpty || menurun.isNotEmpty || lihat.isNotEmpty) ...[
         const SubJudul('Yang kelihatan'),
-        Kotak(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final (j, t) in [
-                ('Yang membaik', membaik.join(', ')),
-                ('Yang perlu dijaga', menurun.join(', ')),
-                ('Polanya', lihat.join(' ')),
-              ])
-                if (t.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(j, style: isi(14, tebal: 600, warna: Warna.teksRedup)),
-                        Text(t, style: isi(16)),
-                      ],
-                    ),
-                  ),
-            ],
-          ),
-        ),
+        Kartu([
+          for (final (j, t) in [
+            ('Yang membaik', membaik.join(', ')),
+            ('Yang perlu dijaga', menurun.join(', ')),
+            ('Polanya', lihat.join(' ')),
+          ])
+            if (t.isNotEmpty) BarisNilai(j, '', ket: t),
+        ]),
       ],
-      SubJudul('Saran untuk ${namaBulan[depan.month - 1]}'),
-      Kotak(
-        Column(
+      const SizedBox(height: 18),
+      Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(color: Warna.kuning, borderRadius: BorderRadius.circular(28)),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(fokus ?? usul.first, style: judul(20)),
-            const SizedBox(height: 14),
+            Text(
+              '${fokus == null ? 'Saran' : 'Fokus'} untuk ${namaBulan[depan.month - 1]}',
+              style: isi(15, tebal: 600),
+            ),
+            const SizedBox(height: 4),
+            Text(fokus ?? usul.first, style: judul(26)),
+            const SizedBox(height: 16),
             TombolBesar(
               fokus == null ? 'Pilih fokus' : 'Ganti fokus',
+              gelap: true,
               tap: () => bukaLembar<void>(
                 context,
                 'Fokus bulan ${namaBulan[depan.month - 1]}',

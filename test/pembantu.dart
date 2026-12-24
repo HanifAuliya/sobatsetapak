@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sobat_setapak/data/alarm_android.dart';
 import 'package:sobat_setapak/data/basis_data.dart';
-import 'package:sobat_setapak/main.dart';
+import 'package:sobat_setapak/layar/panggung.dart';
 import 'package:sobat_setapak/pengendali.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -45,7 +45,13 @@ Future<Pengendali> mulai(WidgetTester t, {bool awal = false}) async {
     if (!awal) await p.simpanPengaturan('awal_selesai', '1');
     return p;
   }))!;
-  await t.pumpWidget(Aplikasi(p));
+  await t.pumpWidget(
+    Panggung(
+      p,
+      dbContoh: () =>
+          BasisData.buka(pabrik: databaseFactoryFfiNoIsolate, lokasi: inMemoryDatabasePath),
+    ),
+  );
   await t.pump();
   return p;
 }

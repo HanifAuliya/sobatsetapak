@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -23,6 +26,7 @@ class Sunnah {
 class BasisData {
   BasisData(this._db);
   final Database _db;
+  static const versi = 3;
 
   static Future<BasisData> buka({DatabaseFactory? pabrik, String? lokasi}) async {
     final f = pabrik ?? databaseFactory;
@@ -31,7 +35,9 @@ class BasisData {
       await f.openDatabase(
         jalur,
         options: OpenDatabaseOptions(
-          version: 2,
+          version: versi,
+          // Database di memori selalu berdiri sendiri, jangan sampai menumpang ke yang lain.
+          singleInstance: jalur != inMemoryDatabasePath,
           onCreate: (db, versi) => _naik(db, 0, versi),
           onUpgrade: _naik,
         ),
@@ -43,6 +49,17 @@ class BasisData {
   static Future<void> _naik(Database db, int dari, int ke) async {
     if (dari < 1) await _versi1(db);
     if (dari < 2) await _versi2(db);
+    if (dari < 3) await _versi3(db);
+  }
+
+  static Future<void> _versi3(Database db) async {
+    await db.execute('ALTER TABLE transaksi ADD COLUMN dari_impian_id INTEGER');
+    await db.execute('''
+      CREATE TABLE foto (
+        impian_id INTEGER PRIMARY KEY REFERENCES impian(id),
+        pada INTEGER NOT NULL,
+        isi TEXT NOT NULL
+      )''');
   }
 
   static Future<void> _versi2(Database db) async {
@@ -115,7 +132,8 @@ class BasisData {
   static const tabel = [
     'pengaturan', 'sholat_wajib', 'atur_alarm', 'sunnah', 'sunnah_catatan', 'rawatib', 'qadha', //
     'impian', 'tahapan', 'kebiasaan', 'kebiasaan_catatan', 'kegiatan', 'dompet', 'transaksi', //
-    'tetap', 'talangan', 'belanja', 'gerakan', 'latihan', 'libur', 'berat', 'curah', 'fokus',
+    'tetap', 'talangan', 'belanja', 'gerakan', 'latihan', 'libur', 'berat', 'curah', 'fokus', //
+    'foto',
   ];
 
   static Future<void> _versi1(Database db) async {
@@ -189,13 +207,16 @@ class BasisData {
       _db.transaction((t) => f(BasisDataTransaksi(t)));
 
   Future<Map<String, Object?>> ekspor() async => {
-    'versi': 2,
+    'versi': versi,
     'tabel': {for (final t in tabel) t: await _db.query(t)},
   };
 
   /// Mengganti seluruh isi. Kalau ada yang gagal, data lama tetap utuh.
   Future<void> impor(Map<String, Object?> data) async {
-    if (data['versi'] != 2) throw const FormatException('Versi cadangan tidak dikenal');
+    // Cadangan versi 2 cuma belum punya foto dan pindah antar tabungan.
+    if (data['versi'] != 2 && data['versi'] != versi) {
+      throw const FormatException('Versi cadangan tidak dikenal');
+    }
     final isi = (data['tabel']! as Map).cast<String, Object?>();
     await _db.transaction((t) async {
       for (final n in tabel.reversed) {
@@ -208,6 +229,20 @@ class BasisData {
       }
     });
   }
+
+  /// Kapan foto tiap impian disimpan, supaya yang tidak berubah tidak dibaca ulang.
+  Future<Map<int, int>> waktuFoto() async => {
+    for (final b in await _db.query('foto', columns: ['impian_id', 'pada']))
+      b['impian_id']! as int: b['pada']! as int,
+  };
+
+  Future<Uint8List> foto(int impian) async {
+    final b = await _db.query('foto', where: 'impian_id = ?', whereArgs: [impian]);
+    return base64Decode(b.single['isi']! as String);
+  }
+
+  Future<void> simpanFoto(int impian, int pada, Uint8List isi) =>
+      taruh('foto', {'impian_id': impian, 'pada': pada, 'isi': base64Encode(isi)});
 
   Future<void> kosongkan() => _db.transaction((t) async {
     for (final n in tabel.reversed) {

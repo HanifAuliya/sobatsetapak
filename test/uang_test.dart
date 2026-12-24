@@ -120,6 +120,59 @@ void main() {
     expect(u.saldo(u.dompet[0]), 121000);
   });
 
+  test('tabungan diisi, diambil, dan dipindah tanpa uang hilang', () async {
+    const nama = {0: 'Tabungan umum', 1: 'Umrah', 2: 'S2'};
+    await u.simpanDompet('Bank', 1000000, d: u.dompet[1]);
+    final Tempat bank = (tabungan: false, id: u.dompet[1].id);
+    Tempat tab(int i) => (tabungan: true, id: i);
+    Future<void> pindah(Tempat a, Tempat b, int n, {bool jatah = false}) =>
+        u.catat(u.pindahan(a, b, n, (i) => nama[i]!, jatah: jatah));
+    (int, int, int, int) isi() => (u.saldoTotal, u.tabungan(0), u.tabungan(1), u.tabungan(2));
+
+    await pindah(bank, tab(1), 400000);
+    await pindah(bank, tab(0), 100000);
+    expect(isi(), (500000, 100000, 400000, 0));
+    await pindah(tab(1), tab(2), 150000);
+    expect(isi(), (500000, 100000, 250000, 150000));
+    expect(u.transaksi.first.nama, 'Umrah ke S2');
+    await pindah(tab(0), bank, 100000);
+    expect(isi(), (600000, 0, 250000, 150000));
+    expect(u.tabunganTotal, 400000);
+    expect(u.riwayatTabungan(1), hasLength(2));
+
+    // Setoran diubah lalu dihapus.
+    final setor = u.transaksi.firstWhere((t) => t.jenis == Jenis.setor && t.impian == 1);
+    await u.ubah(setor.id!, u.pindahan(bank, tab(1), 450000, (i) => nama[i]!, pada: setor.pada));
+    expect(isi(), (550000, 0, 300000, 150000));
+    await u.ubah(setor.id!, setor);
+    expect(isi(), (600000, 0, 250000, 150000));
+    final umum = u.transaksi.where((t) => t.impian == 0).toList();
+    for (final t in umum) {
+      await u.hapus(t);
+    }
+    expect(isi(), (600000, 0, 250000, 150000));
+
+    await u.catatGaji(1000000, bank.id);
+    final sebelum = u.sisaBelanja;
+    await pindah(bank, tab(1), 50000);
+    expect(u.sisaBelanja, sebelum);
+    await pindah(bank, tab(1), 50000, jatah: true);
+    expect(u.sisaBelanja, sebelum - 50000);
+  });
+
+  test('jatah hari yang lewat dihitung dari keadaan hari itu', () async {
+    await u.simpanGaji(3000000);
+    await u.catatGaji(3000000, u.dompet[1].id);
+    kini = DateTime(2026, 12, 2, 9);
+    final kemarin = DateTime(2026, 12);
+    final jatah = u.padaHari(kemarin).jatahHarian;
+    expect(jatah, 2100000 ~/ 31 ~/ 100 * 100);
+    await u.catat(keluar(500000));
+    expect(u.padaHari(kemarin).jatahHarian, jatah);
+    expect(u.padaHari(kemarin).terpakaiHariIni, 0);
+    expect(u.sisaAman, isNegative);
+  });
+
   test('evaluasi membandingkan sampai tanggal yang sama', () async {
     final d = Diri(db, () => kini);
     kini = DateTime(2026, 11, 5, 9);

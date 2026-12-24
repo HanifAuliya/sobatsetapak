@@ -11,7 +11,7 @@ import 'impian.dart';
 import 'lembar.dart';
 import 'umum.dart';
 
-const _pertanyaan = [
+const pertanyaanCurah = [
   'Apa yang bikin berat hari ini?',
   'Apa yang kamu syukuri hari ini?',
   'Hari ini ngapain saja?',
@@ -127,8 +127,10 @@ class _TulisCurahState extends State<TulisCurah> {
         p,
         'Curah pikiran',
         (context) => [
-          Text(sebutHari(h, p.hariIni), style: isi(15, warna: Warna.teksRedup)),
-          const SizedBox(height: 12),
+          if (h != p.hariIni) ...[
+            Text(sebutHari(h, p.hariIni), style: isi(15, warna: Warna.teksRedup)),
+            const SizedBox(height: 12),
+          ],
           Row(
             children: [
               for (var i = 0; i < 5; i++) ...[
@@ -163,68 +165,76 @@ class _TulisCurahState extends State<TulisCurah> {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(child: Text(_pertanyaan[_q], style: judul(20))),
-              TextButton(
-                onPressed: () => setState(() => _q = (_q + 1) % _pertanyaan.length),
-                child: Text('Ganti', style: isi(15, tebal: 700)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _t,
-            minLines: 8,
-            maxLines: null,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => _ubah(),
-            style: isi(17),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: Colors.white,
-              hintText: 'Tulis apa saja, tidak perlu rapi.',
-              hintStyle: isi(17, warna: Warna.teksRedup),
-              contentPadding: const EdgeInsets.all(18),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(22),
-                borderSide: BorderSide.none,
-              ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(pertanyaanCurah[_q], style: judul(20)),
+                TextField(
+                  controller: _t,
+                  minLines: 11,
+                  maxLines: null,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) => _ubah(),
+                  style: isi(17),
+                  decoration: InputDecoration(
+                    hintText: 'Tulis apa saja, tidak perlu rapi.',
+                    hintStyle: isi(17, warna: Warna.teksRedup),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                    border: InputBorder.none,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _q = (_q + 1) % pertanyaanCurah.length),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  child: Text('Ganti pertanyaan', style: isi(15, tebal: 700)),
+                ),
+              ],
             ),
           ),
           if (_sudah.isNotEmpty) Keterangan('Yang sudah kamu lakukan: $_sudah.'),
           const SizedBox(height: 14),
-          TombolBesar(
-            'Titip buat besok',
-            utama: false,
-            tap: () => bukaLembar<void>(
-              context,
-              'Titip buat besok',
-              SatuIsian('Yang perlu dikerjakan', (s) async {
-                await p.diri.tambahKegiatan(s, tambahHari(p.hariIni, 1), null);
-                if (context.mounted) pesan(context, 'Masuk ke jadwal besok');
-              }),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TombolBesar(
-            'Selesai',
-            tap: () async {
-              _berubah = true;
-              await _simpan();
-              if (!context.mounted) return;
-              if (_lama == null) {
-                final semat = await showDialog<bool>(
-                  context: context,
-                  builder: (_) => const _Selesai(),
-                );
-                if (!context.mounted) return;
-                final c = p.diri.curah[_tgl];
-                if (semat == true && c != null) await sematkanCatatan(context, p, c);
-                if (!context.mounted) return;
-              }
-              Navigator.pop(context);
-            },
+          Row(
+            children: [
+              Expanded(
+                child: TombolBesar(
+                  'Titip buat besok',
+                  utama: false,
+                  tap: () => bukaLembar<void>(
+                    context,
+                    'Titip buat besok',
+                    SatuIsian('Yang perlu dikerjakan', (s) async {
+                      await p.diri.tambahKegiatan(s, tambahHari(p.hariIni, 1), null);
+                      if (context.mounted) pesan(context, 'Masuk ke jadwal besok');
+                    }),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TombolBesar(
+                  'Selesai',
+                  tap: () async {
+                    _berubah = true;
+                    await _simpan();
+                    if (!context.mounted) return;
+                    if (_lama == null) {
+                      final semat = await showDialog<bool>(
+                        context: context,
+                        builder: (_) => const _Selesai(),
+                      );
+                      if (!context.mounted) return;
+                      final c = p.diri.curah[_tgl];
+                      if (semat == true && c != null) await sematkanCatatan(context, p, c);
+                      if (!context.mounted) return;
+                    }
+                    Navigator.pop(context);
+                  },
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -264,6 +274,7 @@ class _LayarCurahState extends State<LayarCurah> {
     final d = c.values
         .where((x) => q.isEmpty ? x.tanggal.startsWith(bulan) : x.isi.toLowerCase().contains(q))
         .toList();
+    final malam = c.keys.where((t) => t.startsWith(bulan)).length;
     final h = p.hariIni;
     final lalu = c[kunciTanggal(DateTime(h.year, h.month - 1, h.day))];
     final semat = p.diri.disematkan;
@@ -295,13 +306,16 @@ class _LayarCurahState extends State<LayarCurah> {
           return s == null ? null : Wajah(s.suasana);
         },
         tap: (x) => _buka(kunciTanggal(x)),
+        kaki: malam == 0
+            ? 'Ketuk tanggal untuk menulis di hari itu.'
+            : '$malam malam menulis. Ketuk wajahnya untuk membuka catatan hari itu.',
       ),
       if (lalu != null && lalu.isi.isNotEmpty && q.isEmpty) ...[
         const SubJudul('Sebulan yang lalu'),
         KartuCatatan(lalu, tap: () => _buka(lalu.tanggal)),
       ],
       const SizedBox(height: 18),
-      Isian(_cari, petunjuk: 'Cari tulisan', ubah: (_) => setState(() {})),
+      Isian(_cari, petunjuk: 'Cari kata di tulisanmu', ubah: (_) => setState(() {})),
       const SizedBox(height: 12),
       if (d.isEmpty)
         Keterangan(q.isEmpty ? 'Belum ada tulisan di bulan ini.' : 'Tidak ketemu.')

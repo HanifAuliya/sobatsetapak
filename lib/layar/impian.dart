@@ -2,22 +2,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/diri.dart';
 import '../data/jadwal.dart';
+import '../data/kebiasaan.dart';
 import '../data/uang.dart';
 import '../pengendali.dart';
 import '../tema.dart';
 import 'catat_uang.dart';
+import 'foto_impian.dart';
 import 'kebiasaan.dart';
 import 'lembar.dart';
 import 'sholat.dart';
+import 'tabungan.dart';
 import 'umum.dart';
 
-String _bulanTahun(DateTime t) => '${namaBulan[t.month - 1]} ${t.year}';
+String bulanTahun(DateTime t) => '${namaBulan[t.month - 1]} ${t.year}';
+
+String _penuh(int n) => rupiahPendek(n).replaceAll(' jt', ' juta').replaceAll(' rb', ' ribu');
 
 String ringkasImpian(Pengendali p, Impian i) => i.biaya > 0
-    ? '${rupiahPendek(p.uang.tabungan(i.id))} dari ${rupiahPendek(i.biaya)}'
+    ? '${_penuh(p.uang.tabungan(i.id))} dari ${_penuh(i.biaya)}'
+    : p.uang.tabungan(i.id) > 0
+    ? '${_penuh(p.uang.tabungan(i.id))} terkumpul'
     : i.target == null
     ? 'Tanpa tabungan'
-    : 'Target ${_bulanTahun(i.target!)}';
+    : 'Target ${bulanTahun(i.target!)}';
 
 class LayarImpian extends StatelessWidget {
   const LayarImpian(this.p, {super.key});
@@ -26,19 +33,14 @@ class LayarImpian extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Halaman(p, 'Impianku', (context) {
     final d = p.diri.impian;
+    final utama = p.diri.utama;
     List<Widget> grup(String j, String status) {
-      final x = d.where((i) => i.status == status).toList();
+      final x = d.where((i) => i.status == status && i != utama).toList();
       return [
         if (x.isNotEmpty) ...[
           SubJudul(j),
-          Kartu([
-            for (final i in x)
-              BarisMenu(
-                i.nama,
-                i.utama && i.aktif ? 'Impian utama, ${ringkasImpian(p, i)}' : ringkasImpian(p, i),
-                () => buka(context, LayarSatuImpian(p, i.id)),
-              ),
-          ]),
+          for (final i in x)
+            Padding(padding: const EdgeInsets.only(bottom: 10), child: KartuImpianKecil(p, i)),
         ],
       ];
     }
@@ -46,13 +48,36 @@ class LayarImpian extends StatelessWidget {
     return [
       if (d.isEmpty)
         const Keterangan('Mau sampai ke mana? Tulis satu dulu, nanti jadi puncak bukitmu.'),
-      ...grup('Sedang dikejar', 'aktif'),
+      if (utama != null) KartuImpian(p, utama),
+      if (utama != null) const SizedBox(height: 14),
+      for (final i in d.where((i) => i.aktif && i != utama))
+        Padding(padding: const EdgeInsets.only(bottom: 14), child: KartuImpianKecil(p, i)),
       if (d.where((i) => i.aktif).length > 3)
         const Keterangan('Tiga impian sekaligus sudah banyak. Sisanya bisa ditaruh di Nanti dulu.'),
-      ...grup('Nanti dulu', 'nanti'),
+      if (d.any((i) => i.status == 'nanti')) ...[
+        const SubJudul('Nanti dulu'),
+        Kartu([
+          for (final i in d.where((i) => i.status == 'nanti'))
+            BarisNilai(
+              i.nama,
+              '',
+              ket: 'Belum aktif',
+              tap: () => buka(context, LayarSatuImpian(p, i.id)),
+              kanan: TextButton(
+                onPressed: () => p.diri.simpanImpian({'status': 'aktif'}, id: i.id),
+                style: TextButton.styleFrom(
+                  backgroundColor: Warna.dasar,
+                  minimumSize: const Size(72, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                ),
+                child: Text('Aktifkan', style: isi(14, tebal: 700)),
+              ),
+            ),
+        ]),
+      ],
       ...grup('Sudah tercapai', 'tercapai'),
       const SizedBox(height: 18),
-      TombolBesar('Tambah impian', tap: () => buka(context, FormImpian(p))),
+      TombolBesar('Tambah impian', tambah: true, tap: () => buka(context, FormImpian(p))),
     ];
   });
 }
@@ -64,9 +89,11 @@ class LayarSatuImpian extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nama = p.diri.impian.firstWhere((i) => i.id == id).nama;
-    return Halaman(p, nama, (context) {
-      final i = p.diri.impian.firstWhere((i) => i.id == id);
+    // Yang terakhir dilihat tetap dipakai selama halamannya menutup setelah dihapus.
+    var i = p.diri.impian.firstWhere((i) => i.id == id);
+    return Halaman(p, i.nama, (context) {
+      i = p.diri.impian.where((x) => x.id == id).firstOrNull ?? i;
+      final nama = i.nama;
       final kini = p.hariIni;
       final ada = p.uang.tabungan(id);
       final tahap = p.diri.tahapanDari(id);
@@ -93,14 +120,17 @@ class LayarSatuImpian extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Batang(v, Warna.kuning),
+            Batang(v, const Color(0xFF3A8A70)),
             const SizedBox(height: 4),
             Text(ket, style: isi(14, warna: Warna.teksRedup)),
           ],
         ),
       );
 
+      final riwayat = p.uang.riwayatTabungan(id);
       return [
+        FotoImpian(p, i),
+        const SizedBox(height: 14),
         if (i.alasan.isNotEmpty) ...[
           Text('“${i.alasan}”', style: isi(17, tebal: 500)),
           const SizedBox(height: 14),
@@ -118,41 +148,80 @@ class LayarSatuImpian extends StatelessWidget {
               ],
             ),
           ),
-        if (i.biaya > ada && i.aktif) ...[
+        if (i.status != 'tercapai' || ada > 0) ...[
           const SizedBox(height: 12),
           Kotak(
-            Text(
-              [
-                if (i.setoran > 0)
-                  'Dengan ${rupiah(i.setoran)} sebulan, sampainya sekitar '
-                      '${((i.biaya - ada) / i.setoran).ceil()} bulan lagi.'
-                else
-                  'Setoran bulanannya belum diatur.',
-                if (perlu != null)
-                  'Target ${_bulanTahun(i.target!)} perlu ${rupiah(perlu)} sebulan.',
-              ].join(' '),
-              style: isi(16),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  i.biaya > 0 && ada >= i.biaya
+                      ? 'Tabungannya sudah cukup'
+                      : i.biaya > 0 && i.setoran > 0
+                      ? 'Dengan ${rupiah(i.setoran)} sebulan, sampainya sekitar '
+                            '${((i.biaya - ada) / i.setoran).ceil()} bulan lagi'
+                      : 'Terkumpul ${rupiah(ada)}',
+                  style: judul(22),
+                ),
+                if (perlu != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Target ${bulanTahun(i.target!)} perlu ${rupiah(perlu)} sebulan.',
+                    style: isi(15),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                TombolBesar(
+                  'Isi tabungan',
+                  gelap: true,
+                  tap: () => bukaLembar<void>(context, 'Setor ke $nama', PindahUang.setor(p, id)),
+                ),
+                Row(
+                  children: [
+                    if (ada > 0)
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => bukaLembar<void>(
+                            context,
+                            'Pindah uang',
+                            PindahUang(p, dari: (tabungan: true, id: id)),
+                          ),
+                          child: Text(
+                            'Ambil atau pindah',
+                            textAlign: TextAlign.center,
+                            style: isi(15, tebal: 700),
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => buka(context, LayarTabungan(p)),
+                        child: Text(
+                          'Atur setoran',
+                          textAlign: TextAlign.center,
+                          style: isi(15, tebal: 700),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            warna: Warna.hijauMuda,
-          ),
-          const SizedBox(height: 12),
-          TombolBesar(
-            'Setor sekarang',
-            tap: () => bukaLembar<void>(context, 'Setor ke $nama', Setor(p, impian: id)),
+            warna: Warna.kuning,
           ),
         ],
         const SubJudul('Tahapan'),
         Kartu([
           for (final t in tahap)
-            Row(
-              children: [
-                Expanded(child: BarisCentang(t.nama, t.selesai, () => p.diri.ubahTahapan(t))),
-                IconButton(
-                  tooltip: 'Hapus ${t.nama}',
-                  onPressed: () => p.diri.ubahTahapan(t, hapus: true),
-                  icon: const Icon(Icons.close, size: 20, color: Warna.teksRedup),
-                ),
-              ],
+            BarisCentang(
+              t.nama,
+              t.selesai,
+              () => p.diri.ubahTahapan(t),
+              ujung: IconButton(
+                tooltip: 'Hapus ${t.nama}',
+                onPressed: () => p.diri.ubahTahapan(t, hapus: true),
+                icon: const Ikon(Bentuk.silang, size: 16, color: Warna.teksRedup),
+              ),
             ),
           BarisMenu(
             'Tambah tahapan',
@@ -168,8 +237,8 @@ class LayarSatuImpian extends StatelessWidget {
         Kartu([
           for (final k in keb)
             BarisMenu(
-              k.judul,
-              '${k.ringkasHari}, ${k.kapan.toLowerCase()}',
+              k.nama,
+              [if (k.takaran.isNotEmpty) k.takaran, kecil(k.kapan)].join(', '),
               () => bukaKebiasaan(context, p, k.id!),
             ),
           BarisMenu(
@@ -178,6 +247,10 @@ class LayarSatuImpian extends StatelessWidget {
             () => bukaFormKebiasaan(context, p, impian: id),
           ),
         ]),
+        if (riwayat.isNotEmpty) ...[
+          const SubJudul('Riwayat tabungan'),
+          Kartu([for (final t in riwayat.take(5)) barisTransaksi(context, p, t)]),
+        ],
         const SizedBox(height: 18),
         Row(
           children: [
@@ -214,8 +287,27 @@ class LayarSatuImpian extends StatelessWidget {
             },
           ),
         ],
+        const SizedBox(height: 10),
+        TombolBesar('Hapus impian', utama: false, tap: () => _hapus(context, i)),
       ];
     });
+  }
+
+  Future<void> _hapus(BuildContext context, Impian i) async {
+    final ada = p.uang.tabungan(id);
+    final ok = await yakin(
+      context,
+      'Hapus ${i.nama}?',
+      [
+        'Foto dan tahapannya ikut terhapus. Kebiasaannya tetap ada.',
+        if (ada > 0) 'Tabungan ${rupiah(ada)} pindah ke Tabungan umum.',
+      ].join(' '),
+      'Hapus',
+    );
+    if (!ok || !context.mounted) return;
+    Navigator.pop(context);
+    await p.diri.hapusImpian(id);
+    await p.muat();
   }
 }
 
@@ -309,6 +401,8 @@ class _FormImpianState extends State<FormImpian> {
   late final _setoran = Nominal(_i?.setoran ?? 0);
   late DateTime? _target = _i?.target;
   late bool _nabung = _i == null || _i.biaya > 0;
+  final _dukung = <int>{};
+  final _tahap = <String>{};
 
   @override
   void dispose() {
@@ -329,6 +423,12 @@ class _FormImpianState extends State<FormImpian> {
       'setoran': _nabung ? _setoran.nilai : 0,
       'target': _target == null ? null : kunciTanggal(_target!),
     }, id: _i?.id);
+    for (final k in widget.p.kebiasaan.where((k) => _dukung.contains(k.id)).toList()) {
+      await widget.p.simpanKebiasaan(Kebiasaan.dari({...k.baris(), 'id': k.id, 'impian_id': id}));
+    }
+    for (final t in _tahap) {
+      await d.tambahTahapan(id, t);
+    }
     if (!mounted) return;
     Navigator.pop(context);
     if (_i == null) await buka(context, LayarSatuImpian(widget.p, id));
@@ -356,7 +456,7 @@ class _FormImpianState extends State<FormImpian> {
         Bagian('Mau mencapai apa?', Isian(_nama, petunjuk: 'Misalnya Umrah', ubah: (_) => ubah())),
         Bagian(
           'Kenapa ini penting buatmu?',
-          Isian(_alasan, petunjuk: 'Boleh kosong', panjang: 200),
+          Isian(_alasan, petunjuk: 'Alasan ini muncul lagi di impianmu', panjang: 200),
         ),
         Bagian(
           'Kapan targetnya',
@@ -373,7 +473,7 @@ class _FormImpianState extends State<FormImpian> {
               Pilihan(
                 _target == null || [1, 2, 3, 5].any((n) => _tahun(n) == _target)
                     ? 'Pilih bulan'
-                    : _bulanTahun(_target!),
+                    : bulanTahun(_target!),
                 aktif: _target != null && ![1, 2, 3, 5].any((n) => _tahun(n) == _target),
                 tap: () async {
                   final h = await showDatePicker(
@@ -411,131 +511,45 @@ class _FormImpianState extends State<FormImpian> {
           Bagian('Setoran tiap gajian', IsianUang(_setoran, ubah: ubah)),
           if (perlu != null)
             Keterangan(
-              'Supaya tercapai di ${_bulanTahun(_target!)}, perlu ${rupiah(perlu)} sebulan.',
+              'Supaya tercapai di ${bulanTahun(_target!)}, perlu ${rupiah(perlu)} sebulan.',
             ),
+        ],
+        if (_i == null) ...[
+          if (widget.p.kebiasaan.any((k) => k.aktif))
+            Bagian(
+              'Kebiasaan yang mendukung',
+              Pilihanku(
+                widget.p.kebiasaan.where((k) => k.aktif),
+                (k) => k.judul,
+                aktif: (k) => _dukung.contains(k.id),
+                tap: (k) => setState(
+                  () => _dukung.contains(k.id) ? _dukung.remove(k.id) : _dukung.add(k.id!),
+                ),
+              ),
+            ),
+          Bagian(
+            'Tahapan awal',
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final t in _tahap)
+                  Pilihan(t, aktif: true, tap: () => setState(() => _tahap.remove(t))),
+                Pilihan(
+                  'Tambah tahapan',
+                  aktif: false,
+                  tap: () => bukaLembar<void>(
+                    context,
+                    'Tambah tahapan',
+                    SatuIsian('Misalnya buat paspor', (s) async => setState(() => _tahap.add(s))),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
         TombolBesar('Simpan impian', tap: _nama.text.trim().isEmpty ? null : _simpan),
       ],
     );
   }
-}
-
-class Setor extends StatefulWidget {
-  const Setor(this.p, {super.key, required this.impian, this.jumlah});
-  final Pengendali p;
-  final int impian;
-  final int? jumlah;
-
-  @override
-  State<Setor> createState() => _SetorState();
-}
-
-class _SetorState extends State<Setor> {
-  late final u = widget.p.uang;
-  late final _i = widget.p.diri.impian.firstWhere((i) => i.id == widget.impian);
-  late final _n = Nominal(widget.jumlah ?? _i.setoran);
-  late int _dompet = dompetAwal(u, 'Bank');
-
-  @override
-  void dispose() {
-    _n.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Bagian('Nominal', IsianUang(_n, ubah: () => setState(() {}))),
-      Bagian('Diambil dari', PilihDompet(u, _dompet, (d) => setState(() => _dompet = d))),
-      TombolBesar(
-        'Setor',
-        tap: _n.nilai == 0
-            ? null
-            : () async {
-                await u.catat(
-                  Transaksi(
-                    pada: u.sekarang(),
-                    jenis: Jenis.setor,
-                    jumlah: _n.nilai,
-                    kategori: 'Tabungan',
-                    catatan: 'Setor ke ${_i.nama}',
-                    dompet: _dompet,
-                    impian: _i.id,
-                  ),
-                );
-                if (context.mounted) Navigator.pop(context);
-              },
-      ),
-    ],
-  );
-}
-
-class LayarTabungan extends StatelessWidget {
-  const LayarTabungan(this.p, {super.key});
-  final Pengendali p;
-
-  @override
-  Widget build(BuildContext context) => Halaman(p, 'Tabungan impian', (context) {
-    final u = p.uang;
-    final d = p.diri.impian.where((i) => i.aktif && i.biaya > 0).toList();
-    final jatah = u.gaji * u.pembagian[2] ~/ 100;
-    final sisa = jatah - d.fold<int>(0, (a, i) => a + i.setoran);
-    return [
-      KartuHijau(
-        atas: 'Terkumpul semuanya',
-        besar: rupiah(u.tabunganTotal),
-        bawah: 'Terpisah dari saldo belanja',
-      ),
-      SubJudul('Setoran tiap gajian'),
-      if (d.isEmpty)
-        const Keterangan('Belum ada impian yang butuh tabungan.')
-      else ...[
-        if (u.gaji > 0)
-          Keterangan(
-            sisa == 0
-                ? 'Pas ${rupiah(jatah)}, sesuai pos Tabungan.'
-                : sisa > 0
-                ? 'Pos Tabungan masih punya ${rupiah(sisa)} yang belum dibagi.'
-                : 'Lewat ${rupiah(-sisa)} dari pos Tabungan.',
-          ),
-        Kartu([
-          for (final i in d)
-            Column(
-              children: [
-                BarisAtur(
-                  i.nama,
-                  rupiahPendek(i.setoran),
-                  ket: i.setoran == 0
-                      ? 'Belum ada setoran'
-                      : i.biaya <= u.tabungan(i.id)
-                      ? 'Sudah cukup'
-                      : 'Sekitar ${((i.biaya - u.tabungan(i.id)) / i.setoran).ceil()} bulan lagi',
-                  kurang: i.setoran >= 50000
-                      ? () => p.diri.simpanImpian({'setoran': i.setoran - 50000}, id: i.id)
-                      : null,
-                  tambah: () => p.diri.simpanImpian({'setoran': i.setoran + 50000}, id: i.id),
-                ),
-                Batang(u.tabungan(i.id) / i.biaya, Warna.kuning),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(ringkasImpian(p, i), style: isi(14, warna: Warna.teksRedup)),
-                    ),
-                    TextButton(
-                      onPressed: () =>
-                          bukaLembar<void>(context, 'Setor ke ${i.nama}', Setor(p, impian: i.id)),
-                      child: Text('Setor', style: isi(15, tebal: 700)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-        ]),
-      ],
-      const SizedBox(height: 18),
-      TombolBesar('Lihat semua impian', utama: false, tap: () => buka(context, LayarImpian(p))),
-    ];
-  });
 }

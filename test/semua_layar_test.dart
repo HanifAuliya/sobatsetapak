@@ -24,6 +24,7 @@ import 'package:sobat_setapak/layar/profil.dart';
 import 'package:sobat_setapak/layar/scan.dart';
 import 'package:sobat_setapak/layar/setapak.dart';
 import 'package:sobat_setapak/layar/sholat_bulan.dart';
+import 'package:sobat_setapak/layar/tabungan.dart';
 import 'package:sobat_setapak/layar/uang.dart';
 import 'package:sobat_setapak/pengendali.dart';
 
@@ -166,6 +167,7 @@ void main() {
         'catat': CatatKeluar(p),
         'transaksi': LayarTransaksi(p),
         'laporan': LayarLaporan(p),
+        'harian': LayarLaporan(p, harian: true),
         'impian': LayarImpian(p),
         'satu_impian': LayarSatuImpian(p, p.diri.impian.first.id),
         'form_impian': FormImpian(p),
@@ -205,7 +207,8 @@ void main() {
         'isi_hari': IsiHari(p, DateTime(2026, 12, 22)),
         'sisihkan': Sisihkan(p),
         'masuk': UangMasuk(p),
-        'setor': Setor(p, impian: p.diri.impian.first.id),
+        'setor': PindahUang.setor(p, p.diri.impian.first.id),
+        'pindah': PindahUang(p),
         'capek': LagiCapek(p),
       };
       for (final e in lembar.entries) {

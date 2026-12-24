@@ -38,3 +38,14 @@ Sholat yang belum dicatat tidak punya baris, jadi "belum" tidak pernah tersimpan
 - Uang kembali dari teman menambah saldo, tapi bukan pemasukan baru dan tidak dibagi ke pos.
 - Pembagian gaji, bagian halaman utama yang dimatikan, dan PIN ada di `pengaturan`.
 - Tiap perubahan tabel menaikkan versi database dengan langkah pindah data, supaya catatan lama tetap ada.
+
+## Versi 3
+
+| Tabel | Isi | Terhubung ke |
+|---|---|---|
+| `foto` | Satu foto tiap impian, ikut masuk cadangan data | `impian` |
+| `transaksi.dari_impian_id` | Asal uang kalau diambil atau dipindah dari tabungan | `impian` |
+
+- Jenis transaksi `ambil` mengembalikan uang tabungan ke dompet, `geser` memindahkan antar tabungan. Keduanya bukan pemasukan atau pengeluaran.
+- Tabungan umum memakai `impian_id` 0, untuk uang yang belum ditentukan untuk apa. Kalau impian dihapus, tabungannya pindah ke sini.
+- Data contoh memakai database sementara sendiri, jadi catatan asli tidak tersentuh.

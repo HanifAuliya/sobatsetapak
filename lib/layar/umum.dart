@@ -26,6 +26,9 @@ String sebutHari(DateTime t, DateTime hariIni) {
   };
 }
 
+/// Huruf pertamanya dikecilkan untuk di tengah kalimat. Nama bulan dan sholat tetap.
+String kecil(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
+
 Future<T?> buka<T>(BuildContext c, Widget layar) =>
     Navigator.push<T>(c, MaterialPageRoute<T>(builder: (_) => layar));
 
@@ -62,6 +65,77 @@ Future<bool> yakin(BuildContext c, String judulnya, String ket, String label) as
     ) ??
     false;
 
+class TombolBulat extends StatelessWidget {
+  const TombolBulat(this.bentuk, this.nama, this.tap, {super.key, this.latar = Colors.white});
+  final Bentuk bentuk;
+  final String nama;
+  final VoidCallback? tap;
+  final Color latar;
+
+  @override
+  Widget build(BuildContext context) => IconButton.filled(
+    tooltip: nama,
+    onPressed: tap,
+    style: IconButton.styleFrom(
+      backgroundColor: latar,
+      foregroundColor: Warna.teks,
+      disabledBackgroundColor: latar.withValues(alpha: 0.5),
+      disabledForegroundColor: Warna.teks.withValues(alpha: 0.35),
+      fixedSize: const Size(44, 44),
+      minimumSize: const Size(44, 44),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    icon: Ikon(bentuk),
+  );
+}
+
+/// Dua pilihan yang bergantian mengisi layar yang sama.
+class Segmen extends StatelessWidget {
+  const Segmen(this.nama, this.aktif, this.tap, {super.key});
+  final List<String> nama;
+  final int aktif;
+  final ValueChanged<int> tap;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(color: Warna.garis, borderRadius: BorderRadius.circular(24)),
+    child: Row(
+      children: [
+        for (final (i, n) in nama.indexed)
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: i == aktif,
+              child: Material(
+                color: i == aktif ? Colors.white : Colors.transparent,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => tap(i),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 40),
+                    child: Center(
+                      child: Text(
+                        n,
+                        style: isi(
+                          15,
+                          tebal: i == aktif ? 700 : 600,
+                          warna: i == aktif ? Warna.teks : Warna.teksRedup,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 class Kepala extends StatelessWidget {
   const Kepala(this.teks, {super.key, this.kanan});
   final String teks;
@@ -70,16 +144,7 @@ class Kepala extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      IconButton.filled(
-        tooltip: 'Kembali',
-        onPressed: () => Navigator.maybePop(context),
-        style: IconButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Warna.teks,
-          minimumSize: const Size(44, 44),
-        ),
-        icon: const Icon(Icons.chevron_left),
-      ),
+      TombolBulat(Bentuk.kiri, 'Kembali', () => Navigator.maybePop(context)),
       const SizedBox(width: 12),
       Expanded(child: Text(teks, style: judul(26))),
       ?kanan,
@@ -117,52 +182,132 @@ class Halaman extends StatelessWidget {
 }
 
 class SubJudul extends StatelessWidget {
-  const SubJudul(this.teks, {super.key, this.aksi, this.tap});
+  const SubJudul(this.teks, {super.key, this.aksi, this.tap, this.ket});
   final String teks;
+
+  /// Tulisan di kanan yang tidak bisa diketuk.
+  final String? ket;
   final String? aksi;
   final VoidCallback? tap;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 18, bottom: 8),
+    padding: aksi == null
+        ? const EdgeInsets.only(top: 18, bottom: 8)
+        : const EdgeInsets.only(top: 8),
     child: Row(
       children: [
         Expanded(child: Text(teks, style: isi(17, tebal: 700))),
         if (aksi != null)
           TextButton(
             onPressed: tap,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.only(left: 12),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             child: Text(aksi!, style: isi(15, tebal: 700)),
           ),
+        if (ket != null) ...[const SizedBox(width: 10), Text(ket!, style: isi(15, tebal: 700))],
       ],
     ),
   );
 }
 
 class KartuHijau extends StatelessWidget {
-  const KartuHijau({super.key, required this.atas, required this.besar, this.bawah, this.isinya});
+  const KartuHijau({
+    super.key,
+    required this.atas,
+    required this.besar,
+    this.bawah,
+    this.isinya,
+    this.baris = const [],
+    this.sorot = false,
+    this.muda = false,
+  });
   final String atas, besar;
   final String? bawah;
   final Widget? isinya;
 
+  /// Angka tambahan di bawah garis: satu berjajar, dua atau lebih jadi kolom.
+  final List<(String, String)> baris;
+
+  /// Angkanya kuning.
+  final bool sorot;
+
+  /// Latar hijau muda dengan tulisan gelap.
+  final bool muda;
+
   static const redup = Color(0xFFCFE3DA);
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(color: Warna.hijauTua, borderRadius: BorderRadius.circular(28)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(atas, style: isi(15, warna: redup)),
-        Text(besar, style: judul(34, tebal: 800, warna: Colors.white)),
-        if (bawah != null) ...[
-          const SizedBox(height: 4),
-          Text(bawah!, style: isi(15, warna: redup)),
+  Widget build(BuildContext context) {
+    final kecil = muda ? Warna.teks : redup;
+    final teks = muda ? Warna.teks : Colors.white;
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: muda ? Warna.hijauMuda : Warna.hijauTua,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(atas, style: isi(15, warna: kecil)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              besar,
+              style: judul(
+                44,
+                tebal: 800,
+                warna: sorot ? Warna.kuning : teks,
+              ).copyWith(letterSpacing: -0.9, height: 1.14),
+            ),
+          ),
+          if (bawah != null) ...[
+            const SizedBox(height: 4),
+            Text(bawah!, style: isi(15, warna: kecil)),
+          ],
+          if (isinya != null) ...[const SizedBox(height: 14), isinya!],
+          if (baris.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Divider(height: 1, color: muda ? const Color(0xFF7DBFA8) : Warna.hijau),
+            const SizedBox(height: 14),
+            if (baris.length == 1)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(baris.first.$1, style: isi(15, warna: kecil)),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(baris.first.$2, style: isi(19, tebal: 700, warna: teks)),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  for (final (n, v) in baris)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(n, style: isi(14, warna: kecil)),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(v, style: isi(18, tebal: 700, warna: teks)),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+          ],
         ],
-        if (isinya != null) ...[const SizedBox(height: 14), isinya!],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// Kartu putih untuk isi yang bukan daftar.
@@ -191,9 +336,74 @@ class Batang extends StatelessWidget {
     child: LinearProgressIndicator(
       value: nilai.isFinite ? nilai.clamp(0, 1).toDouble() : 0,
       minHeight: 10,
+      borderRadius: BorderRadius.circular(6),
       color: warna,
       backgroundColor: dasar,
     ),
+  );
+}
+
+class TombolKecil extends StatelessWidget {
+  const TombolKecil(this.label, this.tap, {super.key, this.gelap = false});
+  final String label;
+  final VoidCallback? tap;
+  final bool gelap;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: tap,
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(72, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      backgroundColor: gelap ? Warna.hijauTua : Warna.kuning,
+      foregroundColor: gelap ? Colors.white : Warna.teks,
+      disabledBackgroundColor: Warna.garis,
+      disabledForegroundColor: Warna.teks,
+    ),
+    child: Text(label, textAlign: TextAlign.center, style: isi(14, tebal: 700)),
+  );
+}
+
+/// Batang grafik: kiri rata, kanan sedikit membulat, tanpa alas.
+class Palang extends StatelessWidget {
+  const Palang(this.nilai, this.warna, {super.key, this.tinggi = 14});
+  final double nilai, tinggi;
+  final Color warna;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: FractionallySizedBox(
+      widthFactor: nilai.isFinite ? nilai.clamp(0.012, 1).toDouble() : 0.012,
+      child: Container(
+        height: tinggi,
+        decoration: BoxDecoration(
+          color: warna,
+          borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Kotak kecil berwarna dengan artinya.
+class Tanda extends StatelessWidget {
+  const Tanda(this.warna, this.nama, {super.key});
+  final Color warna;
+  final String nama;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(color: warna, borderRadius: BorderRadius.circular(4)),
+      ),
+      const SizedBox(width: 6),
+      Text(nama, style: isi(14, warna: Warna.teksRedup)),
+    ],
   );
 }
 
@@ -234,9 +444,26 @@ class BarisNilai extends StatelessWidget {
 }
 
 class BarisCentang extends StatelessWidget {
-  const BarisCentang(this.nama, this.aktif, this.tap, {super.key, this.ket = '', this.kanan});
+  const BarisCentang(
+    this.nama,
+    this.aktif,
+    this.tap, {
+    super.key,
+    this.ket = '',
+    this.kanan,
+    this.redup = false,
+    this.kotak = false,
+    this.ujung,
+  });
   final String nama, ket;
   final bool aktif;
+
+  /// Tulisan kanannya keterangan, bukan angka penting.
+  final bool redup;
+
+  /// Centang kotak untuk daftar barang, selain itu bulat.
+  final bool kotak;
+  final Widget? ujung;
   final VoidCallback? tap;
   final String? kanan;
 
@@ -254,10 +481,11 @@ class BarisCentang extends StatelessWidget {
               height: 28,
               decoration: BoxDecoration(
                 color: aktif ? Warna.kuning : null,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(kotak ? 9 : 14),
                 border: aktif ? null : Border.all(color: const Color(0xFF6E8A80), width: 2),
               ),
-              child: aktif ? const Icon(Icons.check, size: 20, color: Warna.teks) : null,
+              alignment: Alignment.center,
+              child: aktif ? const Ikon(Bentuk.centang, size: 18, color: Warna.teks) : null,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -275,8 +503,9 @@ class BarisCentang extends StatelessWidget {
             ),
             if (kanan != null) ...[
               const SizedBox(width: 8),
-              Text(kanan!, style: isi(16, tebal: 700)),
+              Text(kanan!, style: redup ? isi(14, warna: Warna.teksRedup) : isi(16, tebal: 700)),
             ],
+            if (ujung != null) ...[const SizedBox(width: 8), ujung!],
           ],
         ),
       ),
@@ -286,8 +515,17 @@ class BarisCentang extends StatelessWidget {
 
 /// Angka dengan tombol kurang dan tambah. Tombol yang null tidak bisa ditekan.
 class BarisAtur extends StatelessWidget {
-  const BarisAtur(this.nama, this.nilai, {super.key, this.ket = '', this.kurang, this.tambah});
+  const BarisAtur(
+    this.nama,
+    this.nilai, {
+    super.key,
+    this.ket = '',
+    this.kurang,
+    this.tambah,
+    this.titik,
+  });
   final String nama, nilai, ket;
+  final Color? titik;
   final VoidCallback? kurang, tambah;
 
   @override
@@ -295,6 +533,10 @@ class BarisAtur extends StatelessWidget {
     constraints: const BoxConstraints(minHeight: 66),
     child: Row(
       children: [
+        if (titik != null) ...[
+          CircleAvatar(radius: 6, backgroundColor: titik),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -308,22 +550,18 @@ class BarisAtur extends StatelessWidget {
             ),
           ),
         ),
-        _tombol('Kurangi $nama', Icons.remove, kurang),
+        _tombol('Kurangi $nama', Bentuk.kurang, kurang),
         ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 54),
           child: Text(nilai, textAlign: TextAlign.center, style: isi(16, tebal: 700)),
         ),
-        _tombol('Tambah $nama', Icons.add, tambah),
+        _tombol('Tambah $nama', Bentuk.tambah, tambah),
       ],
     ),
   );
 
-  Widget _tombol(String n, IconData i, VoidCallback? tap) => IconButton.filled(
-    tooltip: n,
-    onPressed: tap,
-    style: IconButton.styleFrom(backgroundColor: Warna.dasar, foregroundColor: Warna.teks),
-    icon: Icon(i),
-  );
+  Widget _tombol(String n, Bentuk i, VoidCallback? tap) =>
+      TombolBulat(i, n, tap, latar: Warna.dasar);
 }
 
 class Pilihanku<T> extends StatelessWidget {
@@ -411,10 +649,10 @@ class NavBulan extends StatelessWidget {
     final terakhir = bulan.year == hariIni.year && bulan.month == hariIni.month;
     return Row(
       children: [
-        IconButton(
-          tooltip: 'Bulan sebelumnya',
-          onPressed: () => geser(DateTime(bulan.year, bulan.month - 1)),
-          icon: const Icon(Icons.chevron_left),
+        TombolBulat(
+          Bentuk.kiri,
+          'Bulan sebelumnya',
+          () => geser(DateTime(bulan.year, bulan.month - 1)),
         ),
         Expanded(
           child: Text(
@@ -423,10 +661,10 @@ class NavBulan extends StatelessWidget {
             style: judul(20),
           ),
         ),
-        IconButton(
-          tooltip: 'Bulan berikutnya',
-          onPressed: terakhir ? null : () => geser(DateTime(bulan.year, bulan.month + 1)),
-          icon: const Icon(Icons.chevron_right),
+        TombolBulat(
+          Bentuk.kanan,
+          'Bulan berikutnya',
+          terakhir ? null : () => geser(DateTime(bulan.year, bulan.month + 1)),
         ),
       ],
     );
@@ -454,7 +692,18 @@ class Kalender extends StatelessWidget {
     this.tap,
     this.isinya,
     this.dipilih,
+    this.arti,
+    this.kaki = '',
+    this.kepala = '',
+    this.putus,
   });
+
+  /// Jadwal yang belum dikerjakan, digambar bergaris putus.
+  final bool Function(DateTime)? putus;
+
+  /// Arti warna paling muda dan paling tua.
+  final (String, String)? arti;
+  final String kaki, kepala;
   final DateTime bulan, hariIni;
 
   /// Warna kotak dan tulisannya. Tanggal yang belum datang selalu polos.
@@ -469,20 +718,57 @@ class Kalender extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-    child: GridView.count(
-      crossAxisCount: 7,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 5,
-      crossAxisSpacing: 5,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final n in namaHariPendek)
-          Center(
-            child: Text(n, style: isi(13, warna: Warna.teksRedup)),
+        if (kepala.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 6),
+            child: Text(kepala, style: isi(16, tebal: 700)),
           ),
-        for (var i = 1; i < bulan.weekday; i++) const SizedBox(),
-        for (var d = 1; d <= DateTime(bulan.year, bulan.month + 1, 0).day; d++)
-          _kotak(DateTime(bulan.year, bulan.month, d)),
+        GridView.count(
+          crossAxisCount: 7,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 5,
+          crossAxisSpacing: 5,
+          children: [
+            for (final n in namaHariPendek)
+              Center(
+                child: Text(n, style: isi(13, warna: Warna.teksRedup)),
+              ),
+            for (var i = 1; i < bulan.weekday; i++) const SizedBox(),
+            for (var d = 1; d <= DateTime(bulan.year, bulan.month + 1, 0).day; d++)
+              _kotak(DateTime(bulan.year, bulan.month, d)),
+          ],
+        ),
+        if (arti != null) ...[
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(arti!.$1, style: isi(13, warna: Warna.teksRedup)),
+              const SizedBox(width: 8),
+              for (var i = 0; i <= 5; i++)
+                Container(
+                  width: 20,
+                  height: 14,
+                  margin: const EdgeInsets.only(right: 5),
+                  decoration: BoxDecoration(
+                    color: warnaTingkat(i, 5).$1,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              const SizedBox(width: 3),
+              Text(arti!.$2, style: isi(13, warna: Warna.teksRedup)),
+            ],
+          ),
+        ],
+        if (kaki.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, top: 12),
+            child: Text(kaki, style: isi(15)),
+          ),
       ],
     ),
   );
@@ -502,17 +788,172 @@ class Kalender extends StatelessWidget {
       child: InkWell(
         customBorder: bentuk,
         onTap: nanti || tap == null ? null : () => tap!(h),
-        child: Center(
-          child:
-              (nanti ? null : isinya?.call(h)) ??
-              Text(
-                '${h.day}',
-                style: isi(15, tebal: nanti ? 400 : 700, warna: teks),
-              ),
+        child: CustomPaint(
+          painter: putus?.call(h) ?? false ? const _TepiPutus() : null,
+          child: Center(
+            child:
+                (nanti ? null : isinya?.call(h)) ??
+                Text(
+                  '${h.day}',
+                  style: isi(15, tebal: nanti ? 400 : 700, warna: teks),
+                ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Pilihan berukuran sama dalam beberapa kolom.
+class Petak extends StatelessWidget {
+  const Petak(this.kolom, this.isinya, {super.key, this.latar = Warna.dasar});
+  final int kolom;
+  final Color latar;
+  final List<(String, bool, VoidCallback)> isinya;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, b) => Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final (n, aktif, tap) in isinya)
+          SizedBox(
+            width: (b.maxWidth - 6 * (kolom - 1)) / kolom - 0.01,
+            child: Semantics(
+              button: true,
+              selected: aktif,
+              child: Material(
+                color: aktif ? Warna.hijauTua : latar,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: tap,
+                  child: Container(
+                    height: 46,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        n,
+                        style: isi(14, tebal: 700, warna: aktif ? Colors.white : Warna.teks),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class BarisSakelar extends StatelessWidget {
+  const BarisSakelar(this.nama, this.ket, this.nilai, this.ubah, {super.key});
+  final String nama, ket;
+  final bool nilai;
+  final ValueChanged<bool> ubah;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => ubah(!nilai),
+    child: Row(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(nama, style: isi(16, tebal: 700)),
+                Text(ket, style: isi(14, warna: Warna.teksRedup)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Semantics(
+          label: nama,
+          child: Switch(
+            value: nilai,
+            activeTrackColor: Warna.hijau,
+            inactiveTrackColor: const Color(0xFF6E8A80),
+            inactiveThumbColor: Colors.white,
+            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+            // Tanpa ikon, bulatannya mengecil saat mati.
+            thumbIcon: const WidgetStatePropertyAll(Icon(null)),
+            onChanged: ubah,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _TepiPutus extends CustomPainter {
+  const _TepiPutus();
+
+  @override
+  void paint(Canvas c, Size s) {
+    final jalur = Path()
+      ..addRRect(RRect.fromRectAndRadius((Offset.zero & s).deflate(1), const Radius.circular(12)));
+    final cat = Paint()
+      ..color = const Color(0xFF6E8A80)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    for (final m in jalur.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 8) {
+        c.drawPath(m.extractPath(d, d + 4.5), cat);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TepiPutus l) => false;
+}
+
+/// Lingkaran kemajuan dengan isi di tengahnya.
+class Cincin extends StatelessWidget {
+  const Cincin(this.nilai, this.warna, this.dasar, this.anak, {super.key, this.ukuran = 270});
+  final double nilai, ukuran;
+  final Color warna, dasar;
+  final Widget anak;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: ukuran,
+    child: CustomPaint(
+      painter: _Cincin(nilai.isFinite ? nilai.clamp(0, 1) : 0, warna, dasar),
+      child: Padding(
+        padding: const EdgeInsets.all(34),
+        child: Center(
+          child: FittedBox(fit: BoxFit.scaleDown, child: anak),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Cincin extends CustomPainter {
+  const _Cincin(this.nilai, this.warna, this.dasar);
+  final double nilai;
+  final Color warna, dasar;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final kotak = (Offset.zero & s).deflate(9);
+    final cat = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 18;
+    c.drawOval(kotak, cat..color = dasar);
+    if (nilai > 0) c.drawArc(kotak, -1.5708, nilai * 6.2832, false, cat..color = warna);
+  }
+
+  @override
+  bool shouldRepaint(_Cincin l) => l.nilai != nilai || l.warna != warna || l.dasar != dasar;
 }
 
 class Keterangan extends StatelessWidget {

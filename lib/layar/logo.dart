@@ -46,3 +46,33 @@ class _Logo extends CustomPainter {
   @override
   bool shouldRepaint(_Logo l) => l.kiri != kiri || l.kanan != kanan;
 }
+
+/// Satu jejak kaki kecil.
+class Tapak extends StatelessWidget {
+  const Tapak(this.warna, {super.key, this.ukuran = 28});
+  final Color warna;
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size(ukuran * 0.7, ukuran), painter: _Tapak(warna));
+}
+
+class _Tapak extends CustomPainter {
+  _Tapak(this.warna);
+  final Color warna;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final cat = Paint()..color = warna;
+    c
+      ..translate(s.width / 2, s.height * 0.45)
+      ..scale(s.height / 108)
+      ..rotate(-0.14)
+      ..drawOval(Rect.fromCenter(center: const Offset(0, -16), width: 46, height: 64), cat)
+      ..drawOval(Rect.fromCenter(center: const Offset(2, 36), width: 32, height: 30), cat);
+  }
+
+  @override
+  bool shouldRepaint(_Tapak l) => l.warna != warna;
+}

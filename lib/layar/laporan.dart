@@ -9,14 +9,16 @@ import '../data/uang.dart';
 import '../pengendali.dart';
 import '../tema.dart';
 import 'catat_uang.dart';
+import 'laporan_harian.dart';
 import 'lembar.dart';
 import 'sholat.dart';
 import 'uang.dart';
 import 'umum.dart';
 
 class LayarLaporan extends StatefulWidget {
-  const LayarLaporan(this.p, {super.key});
+  const LayarLaporan(this.p, {super.key, this.harian = false});
   final Pengendali p;
+  final bool harian;
 
   @override
   State<LayarLaporan> createState() => _LayarLaporanState();
@@ -26,6 +28,7 @@ class _LayarLaporanState extends State<LayarLaporan> {
   Pengendali get p => widget.p;
   late DateTime _bulan = DateTime(p.hariIni.year, p.hariIni.month);
   late DateTime _kolom = _bulan;
+  late bool _harian = widget.harian;
 
   Future<void> _ekspor() async {
     final u = p.uang;
@@ -45,7 +48,11 @@ class _LayarLaporanState extends State<LayarLaporan> {
             t.catatan,
             t.pos == null ? '' : namaPos[t.pos!],
             u.dompet.where((x) => x.id == t.dompet).firstOrNull?.nama ?? '',
-            t.menambah ? t.jumlah : -t.jumlah,
+            t.jenis == Jenis.geser
+                ? 0
+                : t.menambah
+                ? t.jumlah
+                : -t.jumlah,
           ],
       ]),
     );
@@ -54,6 +61,11 @@ class _LayarLaporanState extends State<LayarLaporan> {
 
   @override
   Widget build(BuildContext context) => Halaman(p, 'Laporan uang', (context) {
+    final pilihan = [
+      Segmen(const ['Harian', 'Bulanan'], _harian ? 0 : 1, (i) => setState(() => _harian = i == 0)),
+      const SizedBox(height: 14),
+    ];
+    if (_harian) return [...pilihan, LaporanHarian(p)];
     final u = p.uang;
     final (a, b, la, lb) = rentang(_bulan, p.hariIni);
     final keluar = u.keluar(a, b), lalu = u.keluar(la, lb);
@@ -66,6 +78,7 @@ class _LayarLaporanState extends State<LayarLaporan> {
     final terbesar = [...kini.values, ...dulu.values].fold(1, max);
     final beda = keluar - lalu;
     return [
+      ...pilihan,
       NavBulan(_bulan, p.hariIni, (x) => setState(() => _kolom = _bulan = x)),
       const SizedBox(height: 10),
       KartuHijau(
@@ -77,16 +90,17 @@ class _LayarLaporanState extends State<LayarLaporan> {
             ? 'Sama dengan $namaLalu'
             : '${beda < 0 ? 'Turun' : 'Naik'} ${rupiah(beda.abs())} dari $namaLalu'
                   '${berjalan ? ' di tanggal yang sama' : ''}',
-      ),
-      const SizedBox(height: 10),
-      Row(
-        children: [
-          Expanded(child: _angka('Masuk', masuk)),
-          const SizedBox(width: 10),
-          Expanded(child: _angka('Belum terpakai', masuk - keluar - u.setoran(a, b))),
+        baris: [
+          ('Masuk', rupiah(masuk)),
+          ('Belum terpakai', rupiah(masuk - keluar - u.setoran(a, b))),
         ],
       ),
       const SubJudul('Per kategori'),
+      Wrap(
+        spacing: 16,
+        children: [Tanda(Warna.hijauTua, namaBulan[_bulan.month - 1]), Tanda(hijauLalu, namaLalu)],
+      ),
+      const SizedBox(height: 10),
       if (kat.isEmpty)
         const Keterangan('Belum ada pengeluaran.')
       else
@@ -94,18 +108,11 @@ class _LayarLaporanState extends State<LayarLaporan> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  _tanda(Warna.hijauTua, namaBulan[_bulan.month - 1]),
-                  const SizedBox(width: 16),
-                  _tanda(Warna.hijauMuda, namaLalu),
-                ],
-              ),
-              for (final k in kat)
+              for (final (i, k) in kat.indexed)
                 InkWell(
                   onTap: () => buka(context, _Kategori(p, k, _bulan)),
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 16),
+                    padding: EdgeInsets.only(top: i == 0 ? 0 : 16),
                     child: Column(
                       children: [
                         Row(
@@ -113,15 +120,15 @@ class _LayarLaporanState extends State<LayarLaporan> {
                             Expanded(child: Text(k, style: isi(15, tebal: 700))),
                             Text(rupiah(kini[k] ?? 0), style: isi(15, tebal: 700)),
                             Text(
-                              ' / ${rupiahPendek(dulu[k] ?? 0)}',
+                              ' / ${rupiah(dulu[k] ?? 0)}',
                               style: isi(14, warna: Warna.teksRedup),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Batang((kini[k] ?? 0) / terbesar, Warna.hijauTua, dasar: Colors.white),
-                        const SizedBox(height: 3),
-                        Batang((dulu[k] ?? 0) / terbesar, Warna.hijauMuda, dasar: Colors.white),
+                        Palang((kini[k] ?? 0) / terbesar, Warna.hijauTua),
+                        const SizedBox(height: 2),
+                        Palang((dulu[k] ?? 0) / terbesar, hijauLalu, tinggi: 9),
                       ],
                     ),
                   ),
@@ -146,13 +153,13 @@ class _LayarLaporanState extends State<LayarLaporan> {
                           Expanded(child: Text(namaPos[i], style: isi(15, tebal: 700))),
                           Text(rupiah(u.terpakaiPos(i)), style: isi(15, tebal: 700)),
                           Text(
-                            ' dari ${rupiahPendek(u.jatahPos(i))}',
+                            ' dari ${rupiah(u.jatahPos(i))}',
                             style: isi(14, warna: Warna.teksRedup),
                           ),
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Batang(u.terpakaiPos(i) / u.jatahPos(i), warnaPos[i]),
+                      Batang(u.terpakaiPos(i) / u.jatahPos(i), Warna.hijauTua),
                     ],
                   ),
                 ),
@@ -179,29 +186,6 @@ class _LayarLaporanState extends State<LayarLaporan> {
     ];
   });
 
-  Widget _angka(String n, int v) => Kotak(
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(n, style: isi(14, warna: Warna.teksRedup)),
-        FittedBox(child: Text(rupiah(v), style: judul(20))),
-      ],
-    ),
-  );
-
-  Widget _tanda(Color w, String n) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 12,
-        height: 12,
-        decoration: BoxDecoration(color: w, borderRadius: BorderRadius.circular(4)),
-      ),
-      const SizedBox(width: 6),
-      Text(n, style: isi(14, warna: Warna.teksRedup)),
-    ],
-  );
-
   Widget _tren() {
     final u = p.uang;
     final d = [
@@ -216,9 +200,19 @@ class _LayarLaporanState extends State<LayarLaporan> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(namaBulan[pilih.$1.month - 1], style: isi(14, warna: Warna.teksRedup)),
-        Text(rupiah(pilih.$2), style: judul(22)),
-        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${namaBulan[pilih.$1.month - 1]}'
+                '${pilih.$1.year == p.hariIni.year && pilih.$1.month == p.hariIni.month ? ', masih berjalan' : ''}',
+                style: isi(15, warna: Warna.teksRedup),
+              ),
+            ),
+            Text(rupiah(pilih.$2), style: isi(17, tebal: 700)),
+          ],
+        ),
+        const SizedBox(height: 14),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -233,18 +227,24 @@ class _LayarLaporanState extends State<LayarLaporan> {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => _kolom = x),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 13),
                       child: Column(
                         children: [
                           Container(
                             height: 4 + 120 * n / puncak,
                             decoration: BoxDecoration(
-                              color: x == pilih.$1 ? Warna.hijauTua : const Color(0xFFB5C8BE),
-                              borderRadius: BorderRadius.circular(10),
+                              color: x == pilih.$1 ? Warna.hijauTua : hijauLalu,
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(namaBulan[x.month - 1].substring(0, 3), style: isi(13)),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              namaBulan[x.month - 1].substring(0, 3),
+                              style: isi(13, tebal: 600),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -288,6 +288,17 @@ class _Kategori extends StatelessWidget {
     final besar = [...d]..sort((x, y) => y.jumlah.compareTo(x.jumlah));
     final batas = u.anggaran[nama] ?? 0;
     final beda = total - lalu;
+    final perMinggu = <(DateTime, DateTime, int)>[];
+    if (total > 0) {
+      for (var x = a; !x.isAfter(b);) {
+        final ujung = tambahHari(x, 7 - x.weekday);
+        final y = ujung.isAfter(b) ? b : ujung;
+        perMinggu.add((x, y, u.keluar(x, y, kategori: nama)));
+        x = tambahHari(y, 1);
+      }
+    }
+    final puncak = perMinggu.fold(1, (a, m) => max(a, m.$3));
+    bool jalan(DateTime x, DateTime y) => !p.hariIni.isBefore(x) && !p.hariIni.isAfter(y);
     return [
       KartuHijau(
         atas: '${namaBulan[bulan.month - 1]}, sampai tanggal ${b.day}',
@@ -315,6 +326,42 @@ class _Kategori extends StatelessWidget {
                 ],
               ),
       ),
+      if (perMinggu.isNotEmpty) ...[
+        const SubJudul('Per minggu'),
+        Kotak(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (x, y, n) in perMinggu)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 62,
+                        child: Text(x == y ? '${x.day}' : '${x.day}–${y.day}', style: isi(15)),
+                      ),
+                      Expanded(
+                        child: Palang(
+                          n / puncak,
+                          jalan(x, y) ? Warna.kuning : Warna.hijauTua,
+                          tinggi: 16,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(rupiah(n), style: isi(15, tebal: 700)),
+                    ],
+                  ),
+                ),
+              if (perMinggu.any((m) => jalan(m.$1, m.$2)))
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('Minggu ini masih berjalan.', style: isi(14, warna: Warna.teksRedup)),
+                ),
+            ],
+          ),
+        ),
+      ],
       const SubJudul('Paling besar'),
       if (besar.isEmpty)
         const Keterangan('Belum ada.')
@@ -323,6 +370,7 @@ class _Kategori extends StatelessWidget {
       const SizedBox(height: 14),
       TombolBesar(
         batas == 0 ? 'Buat anggaran ${nama.toLowerCase()}' : 'Ubah anggaran',
+        utama: false,
         tap: () => bukaLembar<void>(context, 'Anggaran sebulan', _Anggaran(p, nama, batas)),
       ),
     ];

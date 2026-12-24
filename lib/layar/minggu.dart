@@ -8,6 +8,7 @@ import '../tema.dart';
 import 'belajar.dart';
 import 'kebiasaan.dart';
 import 'lembar.dart';
+import 'logo.dart';
 import 'sholat.dart';
 import 'umum.dart';
 
@@ -22,17 +23,35 @@ class LayarMinggu extends StatefulWidget {
 class _LayarMingguState extends State<LayarMinggu> {
   Pengendali get p => widget.p;
   late DateTime _h = p.hariIni;
+  late DateTime _senin = _awalMinggu(p.hariIni);
 
-  List<(String, String, VoidCallback?)> _isi(DateTime h) {
+  static DateTime _awalMinggu(DateTime h) => tambahHari(h, 1 - h.weekday);
+
+  void _geser(int n) => setState(() {
+    _senin = tambahHari(_senin, 7 * n);
+    _h = _senin == _awalMinggu(p.hariIni) ? p.hariIni : _senin;
+  });
+
+  /// Nama, waktu, sudah dikerjakan, dan yang terjadi kalau diketuk.
+  List<(String, String, bool, VoidCallback?)> _isi(DateTime h) {
+    final t = kunciTanggal(h);
     final j = p.jadwal(h);
-    final d = <(int, String, String, VoidCallback?)>[
+    final d = <(int, String, String, bool, VoidCallback?)>[
       if (j != null)
-        for (final w in Waktu.values) (_menit(j.masuk[w]!), w.nama(h), jam(j.masuk[w]!), null),
+        for (final w in Waktu.values)
+          (
+            _menit(j.masuk[w]!),
+            w.nama(h),
+            jam(j.masuk[w]!),
+            p.catatan.containsKey('$t/${w.index}'),
+            null,
+          ),
       for (final k in p.kebiasaan.where((k) => k.aktif && k.pada(h)))
         (
           k.jamnya(h, j) == null ? 1440 : _menit(k.jamnya(h, j)!),
           k.judul,
           k.kapan,
+          p.semuaHasil[t]?.containsKey(k.id) ?? false,
           () => bukaKebiasaan(context, p, k.id!),
         ),
       for (final k in p.diri.kegiatanPada(h))
@@ -40,75 +59,151 @@ class _LayarMingguState extends State<LayarMinggu> {
           k.menit ?? 1440,
           k.nama,
           k.menit == null ? 'Kapan saja' : jamMenit(k.menit!),
+          k.selesai,
           () => bukaLembar<void>(context, 'Ubah kegiatan', IsiKegiatan(p, h, k: k)),
         ),
-      if (p.diri.jadwalLatihan(h)) (16 * 60 + 30, 'Workout', 'Sore', null),
+      if (p.diri.jadwalLatihan(h)) (16 * 60 + 30, 'Workout', 'Sore', p.diri.sudahLatihan(h), null),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
-    return [for (final x in d) (x.$2, x.$3, x.$4)];
+    return [for (final x in d) (x.$2, x.$3, x.$4, x.$5)];
   }
 
   static int _menit(DateTime t) => t.hour * 60 + t.minute;
 
   @override
   Widget build(BuildContext context) => Halaman(p, 'Minggu ini', (context) {
-    final hari = [for (var i = 0; i < 7; i++) tambahHari(p.hariIni, i)];
-    final banyak = {for (final h in hari) h: _isi(h).length};
-    final padat = hari.reduce((a, b) => banyak[b]! > banyak[a]! ? b : a);
-    final lengang = hari.reduce((a, b) => banyak[b]! < banyak[a]! ? b : a);
-    final isinya = _isi(_h);
+    final hari = [for (var i = 0; i < 7; i++) tambahHari(_senin, i)];
+    final isi7 = {for (final h in hari) h: _isi(h)};
+    // Yang sudah lewat tidak bisa dipindah lagi.
+    final sisa = hari.where((h) => !h.isBefore(p.hariIni)).toList();
+    final ini = _senin == _awalMinggu(p.hariIni);
     return [
       Row(
         children: [
+          TombolBulat(Bentuk.kiri, 'Minggu sebelumnya', () => _geser(-1)),
+          Expanded(
+            child: Text(
+              _senin.month == hari.last.month
+                  ? '${_senin.day} sampai ${tanggalPendek(hari.last)}'
+                  : '${tanggalPendek(_senin)} sampai ${tanggalPendek(hari.last)}',
+              textAlign: TextAlign.center,
+              style: judul(20),
+            ),
+          ),
+          TombolBulat(Bentuk.kanan, 'Minggu berikutnya', () => _geser(1)),
+        ],
+      ),
+      const SizedBox(height: 14),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
           for (final (i, h) in hari.indexed) ...[
             if (i > 0) const SizedBox(width: 6),
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: h == _h,
-                child: Material(
-                  color: h == _h ? Warna.hijauTua : Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => setState(() => _h = h),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      child: Column(
-                        children: [
-                          for (final (t, u) in [
-                            (namaHariPendek[h.weekday - 1], 13.0),
-                            ('${h.day}', 17.0),
-                          ])
-                            Text(
-                              t,
-                              style: isi(u, tebal: 700, warna: h == _h ? Colors.white : Warna.teks),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            Expanded(child: _kolom(h, isi7[h]!)),
           ],
         ],
       ),
-      if (banyak[padat]! >= banyak[lengang]! + 3)
-        Keterangan(
-          '${namaHari[padat.weekday - 1]} paling padat, ada ${banyak[padat]} kegiatan. '
-          'Coba pindahkan satu ke ${namaHari[lengang.weekday - 1]}.',
+      if (sisa.length > 1) ?_saran(sisa, isi7),
+      SubJudul(
+        ini && _h == p.hariIni ? 'Hari ini, ${tanggalPendek(_h)}' : sebutHari(_h, p.hariIni),
+      ),
+      if (isi7[_h]!.isEmpty)
+        const Keterangan('Belum ada kegiatan.')
+      else
+        Kartu([
+          for (final (nama, ket, sudah, tap) in isi7[_h]!)
+            InkWell(
+              onTap: tap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 60),
+                child: Row(
+                  children: [
+                    Tapak(sudah ? Warna.kuning : const Color(0xFFC3D3C9)),
+                    const SizedBox(width: 14),
+                    Expanded(child: BarisNilai(nama, '', ket: ket)),
+                  ],
+                ),
+              ),
+            ),
+        ]),
+      const SizedBox(height: 18),
+      TombolBesar(
+        'Tambah kegiatan',
+        tambah: true,
+        utama: false,
+        tap: () => bukaLembar<void>(
+          context,
+          'Tambah ke jadwal',
+          TambahJadwal(p, _h.isBefore(p.hariIni) ? p.hariIni : _h),
         ),
-      SubJudul(sebutHari(_h, p.hariIni)),
-      Kartu([
-        for (final (nama, ket, tap) in isinya) BarisNilai(nama, ket, tap: tap),
-        BarisMenu(
-          'Tambah kegiatan',
-          'Janji, tugas, atau jadwal belajar',
-          () => bukaLembar<void>(context, 'Tambah ke jadwal', TambahJadwal(p, _h)),
-        ),
-      ]),
+      ),
     ];
   });
+
+  Widget? _saran(List<DateTime> sisa, Map<DateTime, List<Object>> isi7) {
+    final padat = sisa.reduce((a, b) => isi7[b]!.length > isi7[a]!.length ? b : a);
+    final lengang = sisa.reduce((a, b) => isi7[b]!.length < isi7[a]!.length ? b : a);
+    return isi7[padat]!.length < isi7[lengang]!.length + 3
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              '${namaHari[padat.weekday - 1]} paling padat, ada ${isi7[padat]!.length} kegiatan. '
+              'Coba pindahkan satu ke ${namaHari[lengang.weekday - 1]}.',
+              style: isi(15),
+            ),
+          );
+  }
+
+  Widget _kolom(DateTime h, List<(String, String, bool, VoidCallback?)> d) {
+    final nanti = h.isAfter(p.hariIni);
+    final sudah = d.where((x) => x.$3).length;
+    return Semantics(
+      button: true,
+      selected: h == _h,
+      label: '${tanggalPanjang(h)}, $sudah dari ${d.length} dikerjakan',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _h = h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Yang sudah dikerjakan ditumpuk dari bawah.
+            for (var i = d.length; i > 0; i--)
+              Container(
+                height: 13,
+                margin: const EdgeInsets.only(bottom: 3),
+                decoration: BoxDecoration(
+                  color: i <= sudah
+                      ? Warna.hijauTua
+                      : nanti
+                      ? Colors.white
+                      : const Color(0xFFC3D3C9),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            const SizedBox(height: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(
+                color: h == _h ? Warna.kuning : null,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(namaHariPendek[h.weekday - 1], style: isi(13)),
+                  ),
+                  Text('${h.day}', style: isi(16, tebal: 700)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 String jamMenit(int m) => jam(DateTime(2026, 1, 1, m ~/ 60, m % 60));

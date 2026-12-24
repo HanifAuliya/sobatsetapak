@@ -8,12 +8,14 @@ import '../data/uang.dart';
 import '../pengendali.dart';
 import '../tema.dart';
 import 'atur_alarm.dart';
+import 'foto_impian.dart';
 import 'impian.dart';
 import 'izin.dart';
 import 'kunci.dart';
 import 'latihan.dart';
 import 'lembar.dart';
 import 'lokasi.dart';
+import 'panggung.dart';
 import 'sholat.dart';
 import 'sholat_bulan.dart';
 import 'uang.dart';
@@ -28,59 +30,56 @@ class LayarProfil extends StatelessWidget {
     final u = p.uang, d = p.diri;
     final pin = p.pengaturan.containsKey('pin');
     final cadangan = p.pengaturan['cadangan_terakhir'];
+    final contoh = ModeContoh.dari(context);
     return [
-      Kartu([
-        BarisMenu(
-          (p.nama ?? '').isEmpty ? 'Belum ada nama' : p.nama!,
-          'Nama panggilan',
-          () => bukaLembar<void>(
-            context,
-            'Nama panggilan',
-            SatuIsian('Mau dipanggil apa?', p.simpanNama, awal: p.nama ?? ''),
-          ),
-        ),
-        BarisMenu(
-          d.utama?.nama ?? 'Belum ada',
-          'Impian utama',
-          () => buka(context, LayarImpian(p)),
-        ),
-      ]),
+      _KartuNama(p),
       const SubJudul('Sholat'),
       Kartu([
         BarisMenu(
           'Lokasi',
-          p.lokasi?.nama ?? 'Belum dipilih',
+          '',
           () => bukaLembar<void>(context, 'Lokasi', PilihLokasi(p)),
+          samping: p.lokasi?.nama ?? 'Belum dipilih',
         ),
         BarisMenu(
           'Alarm dan koreksi menit',
-          'Diatur tiap waktu',
+          '',
           () => bukaLembar<void>(context, 'Atur alarm', LembarAturAlarm(p, mulai: Waktu.subuh)),
+          samping: 'Diatur tiap waktu',
         ),
         BarisMenu(
           'Izin alarm',
-          p.izin?.lengkap == true ? 'Semua izin utama sudah aktif' : 'Ada yang belum aktif',
+          '',
           () => bukaLembar<void>(context, 'Izin alarm', LembarIzin(p)),
+          samping: p.izin?.lengkap == true ? 'Sudah aktif' : 'Ada yang belum aktif',
         ),
         BarisMenu(
           'Sunnah',
-          p.sunnah.isEmpty ? 'Belum ada' : p.sunnah.map((s) => s.nama).join(', '),
+          '',
           () => buka(context, LayarSunnah(p)),
+          samping: p.sunnah.isEmpty ? 'Belum ada' : p.sunnah.map((s) => s.nama).join(', '),
         ),
       ]),
       const SubJudul('Uang'),
       Kartu([
+        BarisMenu('Gaji', '', () => buka(context, LayarPembagian(p)), samping: rupiah(u.gaji)),
         BarisMenu(
-          'Gaji dan pembagian',
-          'Tanggal ${u.tanggalGajian}, ${u.pembagian.join(' / ')}',
+          'Gajian',
+          '',
           () => buka(context, LayarPembagian(p)),
-          kanan: rupiahPendek(u.gaji),
+          samping: 'Tanggal ${u.tanggalGajian}',
+        ),
+        BarisMenu(
+          'Pembagian',
+          '',
+          () => buka(context, LayarPembagian(p)),
+          samping: u.pembagian.join(' / '),
         ),
         BarisMenu(
           'Pengeluaran tetap',
-          '${u.tetap.length} terdaftar',
+          '',
           () => buka(context, LayarTetap(p)),
-          kanan: rupiahPendek(u.totalTetap),
+          samping: rupiah(u.totalTetap),
         ),
       ]),
       const SubJudul('Workout'),
@@ -89,44 +88,173 @@ class LayarProfil extends StatelessWidget {
           d.gerakanAktif.isEmpty
               ? 'Belum ada gerakan'
               : d.gerakanAktif.map((g) => '${g.nama} ${g.target}').join(', '),
-          d.hariLatihan == 0
-              ? 'Belum ada hari latihan'
+          '',
+          () => buka(context, LayarLatihan(p)),
+          samping: d.hariLatihan == 0
+              ? 'Atur'
               : [
                   for (var i = 0; i < 7; i++)
                     if (d.hariLatihan & (1 << i) != 0) namaHariPendek[i],
                 ].join(', '),
-          () => buka(context, LayarLatihan(p)),
         ),
       ]),
       const SubJudul('Aplikasi'),
       Kartu([
         BarisMenu(
           'Pengingat',
-          '${p.pengingatAktif.length} aktif',
+          '',
           () => buka(context, LayarPengingat(p)),
+          samping: '${p.pengingatAktif.length} aktif',
         ),
-        BarisMenu(
-          'Kunci aplikasi',
-          pin ? 'PIN aktif' : 'Belum dikunci',
-          () => pin
-              ? bukaLembar<void>(context, 'Kunci aplikasi', _AturPin(p))
-              : buka(context, BuatPin(p)),
-        ),
-        BarisMenu(
-          'Cadangkan dan pulihkan',
-          cadangan == null
-              ? 'Belum pernah'
-              : 'Terakhir ${sebutHari(DateTime.parse(cadangan), p.hariIni).toLowerCase()}',
-          () => buka(context, LayarCadangan(p)),
-        ),
-        BarisMenu(
-          'Hapus semua data',
-          'Mulai dari awal lagi',
-          () => bukaLembar<void>(context, 'Hapus semua data?', _HapusSemua(p)),
-        ),
+        // Data contoh hilang begitu ditutup, jadi tidak perlu dikunci atau dicadangkan.
+        if (!contoh.aktif) ...[
+          BarisMenu(
+            'Kunci aplikasi',
+            '',
+            () => pin
+                ? bukaLembar<void>(context, 'Kunci aplikasi', _AturPin(p))
+                : buka(context, BuatPin(p)),
+            samping: pin ? 'PIN aktif' : 'Belum dikunci',
+          ),
+          BarisMenu(
+            'Cadangkan dan pulihkan',
+            '',
+            () => buka(context, LayarCadangan(p)),
+            samping: cadangan == null
+                ? 'Belum pernah'
+                : sebutHari(DateTime.parse(cadangan), p.hariIni),
+          ),
+        ],
       ]),
+      const SubJudul('Coba dan ulangi'),
+      if (contoh.aktif) ...[
+        TombolBesar('Kembali ke dataku', tap: contoh.tutup),
+        const SizedBox(height: 8),
+        TombolBesar(
+          'Coba dari layar awal masuk',
+          utama: false,
+          tap: () async {
+            Navigator.of(context).popUntil((r) => r.isFirst);
+            await p.hapusSemua();
+          },
+        ),
+        const Keterangan('Yang kamu ubah di sini tidak masuk ke catatan aslimu.'),
+      ] else ...[
+        _BukaContoh(contoh.buka),
+        const Keterangan('Semua layar terisi data contoh. Catatan aslimu tidak berubah.'),
+        TombolBesar(
+          'Reset, mulai dari awal',
+          utama: false,
+          tap: () => bukaLembar<void>(context, 'Mulai dari awal?', _HapusSemua(p)),
+        ),
+        const Keterangan('Menghapus semua catatanmu di HP ini, lalu kembali ke layar awal masuk.'),
+      ],
     ];
   });
+}
+
+/// Nama dan impian utama dengan bukitnya.
+class _KartuNama extends StatelessWidget {
+  const _KartuNama(this.p);
+  final Pengendali p;
+
+  @override
+  Widget build(BuildContext context) {
+    final nama = (p.nama ?? '').trim();
+    return Material(
+      color: Warna.hijauTua,
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          const Positioned.fill(child: CustomPaint(painter: Puncak())),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 18, 12, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: Warna.kuning,
+                      child: Text(
+                        nama.isEmpty ? '?' : nama.characters.first.toUpperCase(),
+                        style: judul(26, tebal: 800),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        nama.isEmpty ? 'Belum ada nama' : nama,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: judul(26, warna: Colors.white),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => bukaLembar<void>(
+                        context,
+                        'Nama panggilan',
+                        SatuIsian('Mau dipanggil apa?', p.simpanNama, awal: p.nama ?? ''),
+                      ),
+                      child: Text('Ubah', style: isi(15, tebal: 700, warna: Warna.kuning)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 40),
+                InkWell(
+                  onTap: () => buka(context, LayarImpian(p)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Impian utama', style: isi(14, warna: KartuHijau.redup)),
+                        Text(
+                          p.diri.utama?.nama ?? 'Belum ada',
+                          style: isi(18, tebal: 700, warna: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BukaContoh extends StatefulWidget {
+  const _BukaContoh(this.buka);
+  final Future<void> Function() buka;
+
+  @override
+  State<_BukaContoh> createState() => _BukaContohState();
+}
+
+class _BukaContohState extends State<_BukaContoh> {
+  bool _sibuk = false;
+
+  Future<void> _tekan() async {
+    setState(() => _sibuk = true);
+    try {
+      await widget.buka();
+    } catch (e, j) {
+      debugPrint('Data contoh gagal dibuka: $e\n$j');
+      if (mounted) pesan(context, 'Data contohnya belum bisa dibuka. Coba lagi.');
+    }
+    if (mounted) setState(() => _sibuk = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => TombolBesar(
+    _sibuk ? 'Menyiapkan contoh...' : 'Lihat aplikasi penuh',
+    tap: _sibuk ? null : _tekan,
+  );
 }
 
 class _AturPin extends StatelessWidget {
@@ -166,33 +294,14 @@ class LayarPengingat extends StatelessWidget {
     'Pengingat',
     (context) => [
       Kartu([
+        BarisMenu(
+          'Sholat wajib',
+          'Saat masuk waktu, diatur tiap waktu',
+          () => bukaLembar<void>(context, 'Atur alarm', LembarAturAlarm(p, mulai: Waktu.subuh)),
+        ),
         for (final x in Pengingat.values)
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(x.nama, style: isi(16, tebal: 700)),
-                      Text(x.ket, style: isi(14, warna: Warna.teksRedup)),
-                    ],
-                  ),
-                ),
-              ),
-              Semantics(
-                label: x.nama,
-                child: Switch(
-                  value: p.pengingatAktif.contains(x),
-                  activeTrackColor: Warna.hijau,
-                  onChanged: (v) => p.aturPengingat(x, v),
-                ),
-              ),
-            ],
-          ),
+          BarisSakelar(x.nama, x.ket, p.pengingatAktif.contains(x), (v) => p.aturPengingat(x, v)),
       ]),
-      const Keterangan('Alarm sholat wajib diatur terpisah di layar Sholat.'),
     ],
   );
 }
@@ -243,20 +352,21 @@ class LayarCadangan extends StatelessWidget {
         atas: 'Cadangan terakhir',
         besar: t == null ? 'Belum pernah' : sebutHari(DateTime.parse(t), p.hariIni),
         bawah: 'Kalau HP hilang, catatan yang belum dicadangkan ikut hilang',
-        isinya: TombolBesar(
-          'Cadangkan sekarang',
-          tap: () => bukaLembar<void>(
-            context,
-            'Kunci filenya',
-            _Sandi('Buat kata sandi', 'Simpan file', (sandi) async {
-              final ok = await p.cadangkan(sandi);
-              if (ok && context.mounted) pesan(context, 'Cadangan tersimpan');
-              return null;
-            }, baru: true),
-          ),
-        ),
       ),
       const SizedBox(height: 14),
+      TombolBesar(
+        'Cadangkan sekarang',
+        tap: () => bukaLembar<void>(
+          context,
+          'Kunci filenya',
+          _Sandi('Buat kata sandi', 'Simpan file', (sandi) async {
+            final ok = await p.cadangkan(sandi);
+            if (ok && context.mounted) pesan(context, 'Cadangan tersimpan');
+            return null;
+          }, baru: true),
+        ),
+      ),
+      const SubJudul('Pulihkan'),
       Kartu([
         BarisMenu(
           'Ambil dari file',

@@ -82,12 +82,11 @@ class _LayarSholatState extends State<LayarSholat> {
             const SizedBox(height: 10),
             _wajib(),
             const SizedBox(height: 18),
-            SubJudul(
-              'Sholat sunnah',
-              aksi: 'Kalender sunnah',
-              tap: () => buka(context, LayarSunnah(p)),
-            ),
+            Text('Sholat sunnah', style: isi(17, tebal: 700)),
+            const SizedBox(height: 10),
             _sunnah(),
+            if (p.sunnahHariIni.isNotEmpty && p.dipilih == p.hariIni)
+              const Keterangan('Sudah ada sunnah hari ini, jadi pengingatnya tidak muncul.'),
             const SizedBox(height: 18),
             _menu(),
           ],
@@ -251,8 +250,8 @@ class _LayarSholatState extends State<LayarSholat> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.check,
+                    Ikon(
+                      Bentuk.centang,
                       size: 20,
                       color: Warna.teks.withValues(
                         alpha: p.sunnahHariIni.contains(s.id) ? 1 : 0.25,
@@ -275,11 +274,14 @@ class _LayarSholatState extends State<LayarSholat> {
   );
 
   Widget _menu() => Kartu([
-    BarisMenu(
-      'Tracker bulanan',
-      'Bandingkan dengan bulan lalu',
-      () => buka(context, LayarTracker(p)),
-    ),
+    if (p.sunnah.any((s) => s.nama == 'Rawatib'))
+      BarisMenu(
+        'Kalender rawatib',
+        '5 waktu, 12 rakaat sehari',
+        () => buka(context, LayarRawatib(p)),
+      ),
+    BarisMenu('Kalender sunnah', 'Kelihatan hari yang kosong', () => buka(context, LayarSunnah(p))),
+    BarisMenu('Tracker bulanan', 'Dibanding bulan lalu', () => buka(context, LayarTracker(p))),
     BarisMenu(
       'Qadha',
       'Yang belum diganti',
@@ -296,31 +298,55 @@ class _LayarSholatState extends State<LayarSholat> {
 }
 
 class BarisMenu extends StatelessWidget {
-  const BarisMenu(this.nama, this.ket, this.tap, {super.key, this.kanan = ''});
+  const BarisMenu(this.nama, this.ket, this.tap, {super.key, this.kanan = '', this.samping = ''});
   final String nama, ket, kanan;
+
+  /// Keterangan di kanan, satu baris dengan namanya.
+  final String samping;
   final VoidCallback tap;
 
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: tap,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 68),
-      child: Row(
-        children: [
-          Expanded(
+    child: samping.isEmpty
+        ? _baris(double.infinity)
+        : LayoutBuilder(builder: (_, b) => _baris(b.maxWidth * 0.62)),
+  );
+
+  /// [lebar] membatasi namanya, supaya sisanya dipakai keterangan di kanan.
+  Widget _baris(double lebar) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: samping.isEmpty ? 68 : 54),
+    child: Row(
+      children: [
+        Flexible(
+          flex: samping.isEmpty ? 1 : 0,
+          fit: samping.isEmpty ? FlexFit.tight : FlexFit.loose,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: lebar),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(nama, style: isi(16, tebal: 700)),
-                Text(ket, style: isi(14, warna: Warna.teksRedup)),
+                if (ket.isNotEmpty) Text(ket, style: isi(14, warna: Warna.teksRedup)),
               ],
             ),
           ),
-          if (kanan.isNotEmpty) Text(kanan, style: isi(16, tebal: 700)),
-          const Icon(Icons.chevron_right, color: Warna.teksRedup),
+        ),
+        if (samping.isNotEmpty) ...[
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              samping,
+              textAlign: TextAlign.end,
+              style: isi(14, warna: Warna.teksRedup),
+            ),
+          ),
         ],
-      ),
+        if (kanan.isNotEmpty) Text(kanan, style: isi(16, tebal: 700)),
+        const SizedBox(width: 8),
+        const Ikon(Bentuk.kanan, size: 18, color: Warna.teks),
+      ],
     ),
   );
 }
@@ -441,7 +467,7 @@ class PeringatanIzin extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: Warna.teks),
+            const Ikon(Bentuk.kanan, color: Warna.teks),
           ],
         ),
       ),

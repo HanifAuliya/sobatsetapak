@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sobat_setapak/data/basis_data.dart';
 import 'package:sobat_setapak/data/jadwal.dart';
+import 'package:sobat_setapak/data/uang.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -40,6 +42,39 @@ void main() {
     expect((await db.aturAlarm())[Waktu.subuh]!.koreksi, 2);
     expect(await db.sunnahTercatat('2026-12-24'), {2});
     expect(await db.kebiasaan(), isEmpty);
+    await db.tutup();
+  });
+
+  // test/lama/versi2.sql persis tabel di HP pengguna versi 0.2.0. Jangan diubah.
+  test('catatan versi 0.2.0 tetap ada setelah diperbarui', () async {
+    final d = await Directory.systemTemp.createTemp();
+    addTearDown(() => d.delete(recursive: true));
+    final jalur = '${d.path}/a.db';
+    final lama = await databaseFactoryFfiNoIsolate.openDatabase(
+      jalur,
+      options: OpenDatabaseOptions(
+        version: 2,
+        onCreate: (db, _) async {
+          final sql = File('test/lama/versi2.sql').readAsStringSync();
+          for (final s in [
+            ...sql.split(';\n').where((s) => s.trim().isNotEmpty),
+            "INSERT INTO dompet (nama, awal) VALUES ('Bank', 500000)",
+            "INSERT INTO impian (nama, utama) VALUES ('Umrah', 1)",
+            "INSERT INTO transaksi (pada, jenis, jumlah, kategori, dompet_id, impian_id) VALUES (1, 'setor', 200000, 'Tabungan', 1, 1)",
+          ]) {
+            await db.execute(s);
+          }
+        },
+      ),
+    );
+    await lama.close();
+
+    final db = await BasisData.buka(pabrik: databaseFactoryFfiNoIsolate, lokasi: jalur);
+    final u = Uang(db, () => DateTime(2026, 12, 25));
+    await u.muat();
+    expect((u.tabungan(1), u.saldoTotal), (200000, 300000));
+    await db.simpanFoto(1, 1, Uint8List.fromList([1, 2, 3]));
+    expect(await db.foto(1), [1, 2, 3]);
     await db.tutup();
   });
 }

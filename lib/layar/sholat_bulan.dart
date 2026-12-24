@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/basis_data.dart';
@@ -37,16 +39,34 @@ class _LayarTrackerState extends State<LayarTracker> {
     int hitung(Waktu w, Status s) =>
         hari.where((h) => p.catatan['${kunciTanggal(h)}/${w.index}'] == s).length;
     int semua(Status s) => Waktu.values.fold(0, (x, w) => x + hitung(w, s));
+    final urut = [...Waktu.values]
+      ..sort((x, y) => hitung(x, Status.awal).compareTo(hitung(y, Status.awal)));
+    // Hanya disebut kalau memang ada yang paling tertinggal.
+    final jarang = n > 0 && hitung(urut[0], Status.awal) < hitung(urut[1], Status.awal)
+        ? urut[0]
+        : null;
+    final lewat = hari.fold(0, (x, h) {
+      final j = h == p.hariIni ? p.jadwal(h) : null;
+      return x +
+          (j == null ? 5 : Waktu.values.where((w) => !j.masuk[w]!.isAfter(p.sekarang())).length);
+    });
     return [
       NavBulan(_bulan, p.hariIni, (x) => setState(() => _bulan = x)),
       const SizedBox(height: 10),
       KartuHijau(
         atas: 'Sholat di awal waktu',
+        sorot: true,
         besar: n == 0 ? 'Belum ada' : '${(awal * 100 / n).round()}%',
         bawah: n == 0
             ? 'Belum ada sholat yang dicatat di bulan ini'
-            : '$awal dari $n sholat yang dicatat'
-                  '${nl == 0 ? '' : '. ${namaBulan[la.month - 1]} ${(c.awalWaktu(la, lb) * 100 / nl).round()}%'}',
+            : '$awal dari $n sholat yang dicatat',
+        baris: [
+          if (nl > 0)
+            (
+              '${namaBulan[la.month - 1]}${b == p.hariIni ? ', sampai tanggal ${lb.day}' : ''}',
+              '${(c.awalWaktu(la, lb) * 100 / nl).round()}%',
+            ),
+        ],
       ),
       const SizedBox(height: 14),
       Kalender(
@@ -54,11 +74,12 @@ class _LayarTrackerState extends State<LayarTracker> {
         p.hariIni,
         warna: (h) => warnaTingkat(_awal(h), 5),
         tap: (h) => bukaLembar<void>(context, tanggalPanjang(h), IsiHari(p, h)),
+        arti: ('0', '5 awal waktu'),
       ),
-      const Keterangan('Makin tua warnanya, makin banyak yang di awal waktu. Ketuk untuk mengisi.'),
-      const SubJudul('Awal waktu per waktu'),
+      const SubJudul('Per waktu'),
       Kotak(
         Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final w in Waktu.values)
               Padding(
@@ -66,26 +87,63 @@ class _LayarTrackerState extends State<LayarTracker> {
                 child: Row(
                   children: [
                     SizedBox(width: 78, child: Text(w.nama(_biasa), style: isi(15, tebal: 700))),
-                    Expanded(child: Batang(hitung(w, Status.awal) / hari.length, Warna.kuning)),
+                    Expanded(
+                      child: Palang(
+                        hitung(w, Status.awal) / hari.length,
+                        w == jarang ? Warna.oranye : Warna.hijauTua,
+                        tinggi: 16,
+                      ),
+                    ),
                     SizedBox(
                       width: 66,
                       child: Text(
                         '${hitung(w, Status.awal)} hari',
                         textAlign: TextAlign.end,
-                        style: isi(14),
+                        style: isi(14, tebal: 700),
                       ),
                     ),
                   ],
+                ),
+              ),
+            if (jarang != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${jarang.nama(_biasa)} paling jarang di awal waktu. Coba fokus ke situ dulu.',
+                  style: isi(15, warna: Warna.teksRedup),
                 ),
               ),
           ],
         ),
       ),
       const SubJudul('Status bulan ini'),
-      Kartu([for (final s in Status.values) BarisNilai(s.nama, '${semua(s)}')]),
+      Kartu([
+        for (final s in Status.values) _status(warnaStatus[s], s.nama, semua(s)),
+        _status(null, 'Belum diisi', max(0, lewat - n)),
+      ]),
     ];
   });
 }
+
+Widget _status(Color? warna, String nama, int n) => SizedBox(
+  height: 52,
+  child: Row(
+    children: [
+      Container(
+        width: 14,
+        height: 14,
+        decoration: BoxDecoration(
+          color: warna,
+          shape: BoxShape.circle,
+          border: warna == null ? Border.all(color: const Color(0xFF6E8A80), width: 2) : null,
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(child: Text(nama, style: isi(16, tebal: 600))),
+      Text('$n', style: isi(16, tebal: 700)),
+    ],
+  ),
+);
 
 /// Mengisi kelima waktu untuk satu hari.
 class IsiHari extends StatelessWidget {
@@ -154,7 +212,11 @@ class _LayarRawatibState extends State<LayarRawatib> {
   Widget build(BuildContext context) => Halaman(p, 'Sholat rawatib', (context) {
     final kini = p.rawatib[kunciTanggal(_h)] ?? const <int>{};
     final (a, b, _, _) = rentang(_bulan, p.hariIni);
-    final hari = hariDi(a, b);
+    final hari = hariDi(a, b).toList();
+    final banyak = [
+      for (var i = 0; i < 5; i++)
+        hari.where((h) => p.rawatib[kunciTanggal(h)]?.contains(i) ?? false).length,
+    ];
     return [
       NavBulan(_bulan, p.hariIni, (x) => setState(() => _bulan = x)),
       const SizedBox(height: 10),
@@ -164,25 +226,71 @@ class _LayarRawatibState extends State<LayarRawatib> {
         dipilih: _h,
         warna: (h) => warnaTingkat(jumlahRawatib(p, h), 5),
         tap: (h) => setState(() => _h = h),
+        arti: ('0', '5 waktu'),
       ),
       SubJudul(
-        '${sebutHari(_h, p.hariIni)}, ${kini.fold(0, (a, i) => a + _rawatib[i].$2)} dari 12 rakaat',
+        _sebutTanggal(_h, p.hariIni),
+        ket: '${kini.fold(0, (a, i) => a + _rawatib[i].$2)} dari 12 rakaat',
       ),
       Kartu([
         for (final (i, (nama, rk)) in _rawatib.indexed)
-          BarisCentang(nama, kini.contains(i), () => p.catatRawatib(_h, i), kanan: '$rk rakaat'),
-      ]),
-      const SubJudul('Bulan ini'),
-      Kartu([
-        for (final (i, (nama, _)) in _rawatib.indexed)
-          BarisNilai(
+          BarisCentang(
             nama,
-            '${hari.where((h) => p.rawatib[kunciTanggal(h)]?.contains(i) ?? false).length} hari',
+            kini.contains(i),
+            () => p.catatRawatib(_h, i),
+            kanan: '$rk rakaat',
+            redup: true,
           ),
       ]),
+      const SubJudul('Yang paling sering dikerjakan'),
+      Kotak(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, (nama, _)) in _rawatib.indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 118,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(nama, style: isi(15, tebal: 600)),
+                      ),
+                    ),
+                    Expanded(child: Batang(banyak[i] / hari.length, Warna.hijauTua)),
+                    SizedBox(
+                      width: 62,
+                      child: Text(
+                        '${banyak[i]} hari',
+                        textAlign: TextAlign.end,
+                        style: isi(14, tebal: 700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              'Total ${[for (final (i, (_, rk)) in _rawatib.indexed) banyak[i] * rk].fold(0, (a, b) => a + b)} '
+              'rakaat bulan ini. Ketuk tanggal untuk melihat atau mengisi hari itu.',
+              style: isi(15, warna: Warna.teksRedup),
+            ),
+          ],
+        ),
+      ),
     ];
   });
 }
+
+String _sebutTanggal(DateTime h, DateTime kini) {
+  final s = sebutHari(h, kini);
+  return s == 'Hari ini' || s == 'Kemarin' ? '$s, ${tanggalPendek(h)}' : s;
+}
+
+const _kapan = {'Dhuha': 'Pagi', 'Tahajud': 'Sebelum Subuh', 'Witir': 'Habis Isya'};
 
 /// Keterangan waktu untuk sunnah yang umum.
 const ketSunnah = {
@@ -223,16 +331,10 @@ class _LayarSunnahState extends State<LayarSunnah> {
     final kini = p.semuaSunnah[kunciTanggal(_h)] ?? const <int>{};
     final raw = jumlahRawatib(p, _h);
     final n = d.where((s) => kini.contains(s.id)).length + (adaRawatib && raw > 0 ? 1 : 0);
-    final sebut = sebutHari(_h, p.hariIni);
-    final tanggal = tanggalPendek(_h);
     return [
       Row(
         children: [
-          IconButton(
-            tooltip: 'Minggu sebelumnya',
-            onPressed: () => _geser(-1),
-            icon: const Icon(Icons.chevron_left),
-          ),
+          TombolBulat(Bentuk.kiri, 'Minggu sebelumnya', () => _geser(-1)),
           Expanded(
             child: Text(
               _senin.month == ujung.month
@@ -242,10 +344,10 @@ class _LayarSunnahState extends State<LayarSunnah> {
               style: judul(20),
             ),
           ),
-          IconButton(
-            tooltip: 'Minggu berikutnya',
-            onPressed: ujung.isBefore(p.hariIni) ? () => _geser(1) : null,
-            icon: const Icon(Icons.chevron_right),
+          TombolBulat(
+            Bentuk.kanan,
+            'Minggu berikutnya',
+            ujung.isBefore(p.hariIni) ? () => _geser(1) : null,
           ),
         ],
       ),
@@ -302,32 +404,26 @@ class _LayarSunnahState extends State<LayarSunnah> {
         ],
       ),
       const SizedBox(height: 18),
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              sebut == 'Hari ini' || sebut == 'Kemarin' ? '$sebut, $tanggal' : sebut,
-              style: isi(17, tebal: 700),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            n == 0 ? 'Belum ada' : '$n dari ${d.length + (adaRawatib ? 1 : 0)} sunnah',
-            style: isi(15, tebal: 700),
-          ),
-        ],
+      SubJudul(
+        _sebutTanggal(_h, p.hariIni),
+        ket: n == 0 ? 'Belum ada' : '$n dari ${d.length + (adaRawatib ? 1 : 0)} sunnah',
       ),
-      const SizedBox(height: 10),
       Kartu([
         for (final s in d)
           BarisCentang(
             s.nama,
             kini.contains(s.id),
             () => p.catatSunnah(s.id, hari: _h),
-            ket: ketSunnah[s.nama] ?? '',
+            kanan: _kapan[s.nama],
+            redup: true,
           ),
         if (adaRawatib)
-          BarisMenu('Rawatib', '$raw dari 5 waktu', () => buka(context, LayarRawatib(p, hari: _h))),
+          BarisMenu(
+            'Rawatib',
+            '',
+            () => buka(context, LayarRawatib(p, hari: _h)),
+            samping: '$raw dari 5 waktu',
+          ),
       ]),
     ];
   }
@@ -391,7 +487,10 @@ class _LayarSunnahState extends State<LayarSunnah> {
 
   @override
   Widget build(BuildContext context) => Halaman(p, 'Kalender sunnah', (context) {
-    final d = p.sunnah.where((s) => s.nama != 'Rawatib').toList();
+    const urutan = ['Witir', 'Tahajud', 'Dhuha'];
+    int letak(Sunnah s) => urutan.contains(s.nama) ? urutan.indexOf(s.nama) : 9;
+    final d = p.sunnah.where((s) => s.nama != 'Rawatib').toList()
+      ..sort((a, b) => letak(a) == letak(b) ? a.id.compareTo(b.id) : letak(a) - letak(b));
     final s = d.where((s) => s.id == _id).firstOrNull ?? d.firstOrNull;
     final (a, b, _, _) = rentang(_bulan, p.hariIni);
     final hari = hariDi(a, b).toList();
@@ -407,12 +506,6 @@ class _LayarSunnahState extends State<LayarSunnah> {
           tap: (x) => setState(() => _id = x.id),
         ),
         const SizedBox(height: 14),
-        KartuHijau(
-          atas: s.nama,
-          besar: '${hari.where(ada).length} dari ${hari.length} hari',
-          bawah: ketSunnah[s.nama],
-        ),
-        const SizedBox(height: 10),
         NavBulan(_bulan, p.hariIni, (x) => setState(() => _bulan = x)),
         const SizedBox(height: 10),
         Kalender(
@@ -420,6 +513,7 @@ class _LayarSunnahState extends State<LayarSunnah> {
           p.hariIni,
           warna: (h) => ada(h) ? (Warna.hijauTua, Colors.white) : (kotakKosong, Warna.teks),
           tap: (h) => p.catatSunnah(s.id, hari: h),
+          kepala: '${s.nama} ${hari.where(ada).length} dari ${hari.length} hari',
         ),
         const Keterangan('Ketuk tanggal untuk menandai atau membatalkan.'),
       ],
@@ -432,16 +526,18 @@ class _LayarSunnahState extends State<LayarSunnah> {
             () => p.aturSunnah(n, !p.sunnah.any((x) => x.nama == n)),
             ket: ketSunnah[n] ?? '',
           ),
-        BarisMenu(
-          'Tambah sunnah lain',
-          'Misalnya Tahiyatul masjid',
-          () => bukaLembar<void>(
-            context,
-            'Tambah sunnah lain',
-            SatuIsian('Nama sholatnya', (s) => p.aturSunnah(s, true)),
-          ),
-        ),
       ]),
+      const SizedBox(height: 14),
+      TombolBesar(
+        'Tambah sunnah lain',
+        utama: false,
+        tambah: true,
+        tap: () => bukaLembar<void>(
+          context,
+          'Tambah sunnah lain',
+          SatuIsian('Nama sholatnya', (s) => p.aturSunnah(s, true)),
+        ),
+      ),
     ];
   });
 }
@@ -459,7 +555,7 @@ class LayarQadha extends StatelessWidget {
         besar: '$n sholat',
         bawah: n == 0 ? 'Tidak ada yang tertinggal.' : 'Cicil satu tiap habis sholat wajib.',
       ),
-      const SizedBox(height: 14),
+      const SubJudul('Per waktu'),
       Kartu([
         for (final w in Waktu.values)
           BarisAtur(

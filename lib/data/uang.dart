@@ -33,8 +33,14 @@ enum Jenis {
   ganti,
   pindah,
 
-  /// Masuk ke tabungan impian.
+  /// Dari dompet ke tabungan.
   setor,
+
+  /// Dari tabungan kembali ke dompet.
+  ambil,
+
+  /// Dari satu tabungan ke tabungan lain. Tidak menyentuh dompet.
+  geser,
   zakat,
 }
 
@@ -54,6 +60,12 @@ String _koma(double x) => x
     .replaceAll(RegExp(r'\.$'), '')
     .replaceAll('.', ',');
 
+/// Tabungan yang belum diperuntukkan ke impian mana pun.
+const tabunganUmum = 0;
+
+/// Tempat uang: satu dompet atau satu tabungan.
+typedef Tempat = ({bool tabungan, int id});
+
 class Transaksi {
   const Transaksi({
     this.id,
@@ -67,6 +79,7 @@ class Transaksi {
     this.bagi,
     this.keDompet,
     this.impian,
+    this.dariImpian,
     this.tetap,
     this.talangan,
   });
@@ -84,10 +97,13 @@ class Transaksi {
   /// Persen tiap pos untuk uang masuk, disimpan supaya bulan lama tidak ikut berubah
   /// saat pembagiannya diganti.
   final List<int>? bagi;
-  final int? keDompet, impian, tetap, talangan;
+  final int? keDompet, tetap, talangan;
+
+  /// Tabungan yang diisi atau diambil. [dariImpian] hanya untuk [Jenis.geser].
+  final int? impian, dariImpian;
 
   String get nama => catatan.isEmpty ? kategori : catatan;
-  bool get menambah => jenis == Jenis.masuk || jenis == Jenis.ganti;
+  bool get menambah => jenis == Jenis.masuk || jenis == Jenis.ganti || jenis == Jenis.ambil;
 
   /// Uang yang benar-benar terpakai sendiri.
   bool get pengeluaran => jenis == Jenis.keluar || jenis == Jenis.zakat;
@@ -103,6 +119,7 @@ class Transaksi {
     'dompet_id': dompet,
     'ke_dompet_id': keDompet,
     'impian_id': impian,
+    'dari_impian_id': dariImpian,
     'tetap_id': tetap,
     'talangan_id': talangan,
   };
@@ -119,6 +136,7 @@ class Transaksi {
     dompet: b['dompet_id']! as int,
     keDompet: b['ke_dompet_id'] as int?,
     impian: b['impian_id'] as int?,
+    dariImpian: b['dari_impian_id'] as int?,
     tetap: b['tetap_id'] as int?,
     talangan: b['talangan_id'] as int?,
   );
@@ -291,9 +309,18 @@ class Uang extends ChangeNotifier {
       .where((t) => t.jenis == Jenis.masuk)
       .fold(0, (a, t) => a + (t.jumlah * (t.bagi ?? pembagian)[i] / 100).round());
 
-  int terpakaiPos(int i) => _periodeIni
-      .where((t) => t.jenis == Jenis.keluar && t.pos == i || i == 2 && t.jenis == Jenis.setor)
-      .fold(0, (a, t) => a + t.jumlah);
+  int terpakaiPos(int i) => max(
+    0,
+    _periodeIni.fold(
+      0,
+      (a, t) => switch (t.jenis) {
+        Jenis.keluar when t.pos == i => a + t.jumlah,
+        Jenis.setor when (t.pos ?? 2) == i => a + t.jumlah,
+        Jenis.ambil when i == 2 => a - t.jumlah,
+        _ => a,
+      },
+    ),
+  );
 
   int sisaPos(int i) => jatahPos(i) - terpakaiPos(i);
 
@@ -337,16 +364,33 @@ class Uang extends ChangeNotifier {
 
   int saldo(Dompet d) => transaksi.fold(d.awal, (a, t) {
     if (t.jenis == Jenis.pindah && t.keDompet == d.id) a += t.jumlah;
-    if (t.dompet != d.id) return a;
+    if (t.dompet != d.id || t.jenis == Jenis.geser) return a;
     return t.menambah ? a + t.jumlah : a - t.jumlah;
   });
   int get saldoTotal => dompet.fold(0, (a, d) => a + saldo(d));
 
-  int tabungan(int impian) => transaksi
-      .where((t) => t.jenis == Jenis.setor && t.impian == impian)
-      .fold(0, (a, t) => a + t.jumlah);
-  int get tabunganTotal =>
-      transaksi.where((t) => t.jenis == Jenis.setor).fold(0, (a, t) => a + t.jumlah);
+  static int _kena(Transaksi t, int impian) => switch (t.jenis) {
+    Jenis.setor => t.impian == impian ? t.jumlah : 0,
+    Jenis.ambil => t.impian == impian ? -t.jumlah : 0,
+    Jenis.geser => (t.impian == impian ? t.jumlah : 0) - (t.dariImpian == impian ? t.jumlah : 0),
+    _ => 0,
+  };
+
+  static int _bersih(Iterable<Transaksi> d) => d.fold(
+    0,
+    (a, t) => switch (t.jenis) {
+      Jenis.setor => a + t.jumlah,
+      Jenis.ambil => a - t.jumlah,
+      _ => a,
+    },
+  );
+
+  int tabungan(int impian) => transaksi.fold(0, (a, t) => a + _kena(t, impian));
+  int get tabunganTotal => _bersih(transaksi);
+  List<Transaksi> riwayatTabungan(int impian) =>
+      transaksi.where((t) => _kena(t, impian) != 0).toList();
+  int isiTempat(Tempat t) =>
+      t.tabungan ? tabungan(t.id) : saldo(dompet.firstWhere((d) => d.id == t.id));
 
   List<Talangan> get belumDiganti => talangan.where((t) => t.lunas == null).toList();
   int get totalTalangan => belumDiganti.fold(0, (a, t) => a + t.jumlah);
@@ -364,8 +408,7 @@ class Uang extends ChangeNotifier {
       antara(dari, sampai).where((t) => t.jenis == Jenis.masuk).fold(0, (a, t) => a + t.jumlah);
   int sedekah(DateTime dari, DateTime sampai) =>
       antara(dari, sampai).where((t) => t.pos == 3).fold(0, (a, t) => a + t.jumlah);
-  int setoran(DateTime dari, DateTime sampai) =>
-      antara(dari, sampai).where((t) => t.jenis == Jenis.setor).fold(0, (a, t) => a + t.jumlah);
+  int setoran(DateTime dari, DateTime sampai) => _bersih(antara(dari, sampai));
 
   static String kelompok(Transaksi t) => t.jenis == Jenis.zakat
       ? 'Zakat'
@@ -379,6 +422,20 @@ class Uang extends ChangeNotifier {
       h.update(kelompok(t), (n) => n + t.jumlah, ifAbsent: () => t.jumlah);
     }
     return h;
+  }
+
+  /// Keadaan uang seperti dilihat di akhir hari [h], misalnya untuk jatah hari yang sudah lewat.
+  /// Hanya untuk dibaca.
+  Uang padaHari(DateTime h) {
+    if (h == hariIni) return this;
+    final batas = tambahHari(h, 1);
+    return Uang(db, () => h)
+      ..transaksi = transaksi.where((t) => t.pada.isBefore(batas)).toList()
+      ..dompet = dompet
+      ..tetap = tetap
+      ..gaji = gaji
+      ..tanggalGajian = tanggalGajian
+      ..pembagian = pembagian;
   }
 
   /// Senin sampai Minggu di minggu ini.
@@ -417,6 +474,60 @@ class Uang extends ChangeNotifier {
   Future<void> catat(Transaksi t) async {
     await db.taruh('transaksi', t.baris());
     await muat();
+  }
+
+  /// Beberapa catatan sekaligus, masuk semua atau tidak sama sekali.
+  Future<void> catatSemua(List<Transaksi> d) async {
+    await db.sekaligus((x) async {
+      for (final t in d) {
+        await x.taruh('transaksi', t.baris());
+      }
+    });
+    await muat();
+  }
+
+  /// [nama] memberi nama tabungan untuk catatannya. [jatah] berarti uangnya diambil dari
+  /// jatah belanja, jadi sisa aman ikut berkurang.
+  Transaksi pindahan(
+    Tempat dari,
+    Tempat ke,
+    int jumlah,
+    String Function(int) nama, {
+    bool jatah = false,
+    DateTime? pada,
+  }) {
+    final jenis = switch ((dari.tabungan, ke.tabungan)) {
+      (false, false) => Jenis.pindah,
+      (false, true) => Jenis.setor,
+      (true, false) => Jenis.ambil,
+      (true, true) => Jenis.geser,
+    };
+    return Transaksi(
+      pada: pada ?? sekarang(),
+      jenis: jenis,
+      jumlah: jumlah,
+      kategori: jenis == Jenis.pindah ? 'Pindah uang' : 'Tabungan',
+      catatan: switch (jenis) {
+        Jenis.setor => 'Setor ke ${nama(ke.id)}',
+        Jenis.ambil => 'Ambil dari ${nama(dari.id)}',
+        Jenis.geser => '${nama(dari.id)} ke ${nama(ke.id)}',
+        _ => '',
+      },
+      // Kolom dompet wajib isi. Pindah antar tabungan tidak memakainya.
+      dompet: !dari.tabungan
+          ? dari.id
+          : ke.tabungan
+          ? dompet.first.id
+          : ke.id,
+      keDompet: jenis == Jenis.pindah ? ke.id : null,
+      impian: ke.tabungan
+          ? ke.id
+          : dari.tabungan
+          ? dari.id
+          : null,
+      dariImpian: jenis == Jenis.geser ? dari.id : null,
+      pos: jatah && jenis == Jenis.setor ? 1 : null,
+    );
   }
 
   Future<void> ubah(int id, Transaksi t) async {

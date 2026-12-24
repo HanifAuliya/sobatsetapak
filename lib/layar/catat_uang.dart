@@ -6,6 +6,7 @@ import '../pengendali.dart';
 import '../tema.dart';
 import 'lembar.dart';
 import 'sholat.dart';
+import 'tabungan.dart';
 import 'umum.dart';
 
 /// Dompet dengan nama itu, atau yang pertama kalau sudah diganti namanya.
@@ -25,14 +26,15 @@ class PilihDompet extends StatelessWidget {
 
 Widget barisTransaksi(BuildContext c, Pengendali p, Transaksi t, {bool tanpaHari = false}) {
   final d = p.uang.dompet.where((d) => d.id == t.dompet).firstOrNull?.nama ?? '';
+  final ket = [
+    if (!tanpaHari) sebutHari(t.pada, p.hariIni),
+    if (t.catatan.isNotEmpty) t.kategori,
+    if (t.jenis != Jenis.geser) d.toLowerCase(),
+  ].join(', ');
   return BarisNilai(
     t.nama,
     '${t.menambah ? '+' : ''}${rupiah(t.jumlah)}',
-    ket: [
-      if (!tanpaHari) sebutHari(t.pada, p.hariIni),
-      if (t.catatan.isNotEmpty) t.kategori,
-      d.toLowerCase(),
-    ].join(', '),
+    ket: ket.isEmpty ? '' : ket[0].toUpperCase() + ket.substring(1),
     tap: () => bukaLembar<void>(c, t.nama, _Rincian(p, t)),
   );
 }
@@ -54,7 +56,11 @@ class _Rincian extends StatelessWidget {
         Kartu([
           BarisNilai('Kategori', t.kategori),
           if (t.pos != null) BarisNilai('Pos', namaPos[t.pos!]),
-          BarisNilai(t.keDompet == null ? 'Dompet' : 'Dari', dompet(t.dompet)),
+          if (t.jenis == Jenis.geser) ...[
+            BarisNilai('Dari', namaTabungan(p, t.dariImpian!)),
+            BarisNilai('Ke', namaTabungan(p, t.impian!)),
+          ] else
+            BarisNilai(t.keDompet == null ? 'Dompet' : 'Dari', dompet(t.dompet)),
           if (t.keDompet != null) BarisNilai('Ke', dompet(t.keDompet)),
           BarisNilai('Waktu', '${tanggalPendek(t.pada)}, ${jam(t.pada)}'),
         ]),
@@ -65,6 +71,16 @@ class _Rincian extends StatelessWidget {
             tap: () {
               final nav = Navigator.of(context)..pop();
               nav.push(MaterialPageRoute<void>(builder: (_) => CatatKeluar(p, ubah: t)));
+            },
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (PindahUang.bisaUbah(p, t)) ...[
+          TombolBesar(
+            'Ubah',
+            tap: () {
+              final nav = Navigator.of(context)..pop();
+              bukaLembar<void>(nav.context, 'Ubah catatan', PindahUang.ubah(p, t));
             },
           ),
           const SizedBox(height: 8),
@@ -112,6 +128,7 @@ class _CatatKeluarState extends State<CatatKeluar> {
   final _teman = TextEditingController();
   final _bagian = Nominal();
   bool _talang = false;
+  late bool _rinci = _t != null;
 
   @override
   void dispose() {
@@ -209,6 +226,60 @@ class _CatatKeluarState extends State<CatatKeluar> {
           ),
         ],
         const SizedBox(height: 14),
+        Petak(3, [
+          for (final x in kategoriKeluar.keys)
+            (
+              x,
+              x == _kat,
+              () => setState(() {
+                _kat = x;
+                _pos = kategoriKeluar[x]!;
+              }),
+            ),
+        ], latar: Colors.white),
+        const SizedBox(height: 14),
+        Kartu([
+          if (_t == null)
+            BarisSakelar(
+              'Bayari teman juga',
+              _talang
+                  ? 'Kamu ${rupiah(_milikku.clamp(0, _n))}, teman ${rupiah(_bagianTeman)}'
+                  : 'Bagiannya masuk ke Talangan',
+              _talang,
+              (v) => setState(() {
+                _talang = v;
+                if (v && _bagian.nilai == 0) _bagian.nilai = _n ~/ 2;
+              }),
+            ),
+          if (!_rinci)
+            BarisMenu(
+              '${u.dompet.firstWhere((d) => d.id == _dompet).nama}, '
+                  '${kecil(sebutHari(_hari, u.hariIni))}',
+              'Masuk pos ${namaPos[_pos]}. Ketuk untuk mengganti',
+              () => setState(() => _rinci = true),
+            )
+          else
+            BarisMenu('Tanggal', sebutHari(_hari, u.hariIni), _pilihTanggal),
+        ]),
+        const SizedBox(height: 14),
+        if (_rinci) ...[
+          Bagian('Dibayar dari', PilihDompet(u, _dompet, (d) => setState(() => _dompet = d))),
+          Bagian(
+            'Pos',
+            Pilihanku(
+              const [0, 1],
+              (i) => namaPos[i],
+              aktif: (i) => i == _pos,
+              tap: (i) => setState(() => _pos = i),
+            ),
+          ),
+        ],
+        if (_talang) ...[
+          Bagian('Nama teman', Isian(_teman, petunjuk: 'Siapa', ubah: (_) => setState(() {}))),
+          Bagian('Bagian teman', IsianUang(_bagian, ubah: () => setState(() {}))),
+        ],
+        Isian(_catatan, petunjuk: 'Catatan, boleh kosong'),
+        const SizedBox(height: 14),
         GridView.count(
           crossAxisCount: 3,
           shrinkWrap: true,
@@ -222,7 +293,7 @@ class _CatatKeluarState extends State<CatatKeluar> {
                 onPressed: () => _ketik(k),
                 style: FilledButton.styleFrom(
                   padding: EdgeInsets.zero,
-                  backgroundColor: k == 'Hapus' ? Warna.garis : Colors.white,
+                  backgroundColor: Colors.white,
                   foregroundColor: Warna.teks,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                 ),
@@ -230,50 +301,7 @@ class _CatatKeluarState extends State<CatatKeluar> {
               ),
           ],
         ),
-        const SizedBox(height: 18),
-        Bagian(
-          'Kategori',
-          Pilihanku(
-            kategoriKeluar.keys,
-            (x) => x,
-            aktif: (x) => x == _kat,
-            tap: (x) => setState(() {
-              _kat = x;
-              _pos = kategoriKeluar[x]!;
-            }),
-          ),
-        ),
-        Bagian(
-          'Pos',
-          Pilihanku(
-            const [0, 1],
-            (i) => namaPos[i],
-            aktif: (i) => i == _pos,
-            tap: (i) => setState(() => _pos = i),
-          ),
-        ),
-        Bagian('Dibayar dari', PilihDompet(u, _dompet, (d) => setState(() => _dompet = d))),
-        Bagian('Catatan, boleh kosong', Isian(_catatan, petunjuk: 'Misalnya makan siang')),
-        Kartu([
-          BarisMenu('Tanggal', sebutHari(_hari, u.hariIni), _pilihTanggal),
-          if (_t == null)
-            BarisCentang(
-              'Bayari teman juga',
-              _talang,
-              () => setState(() {
-                _talang = !_talang;
-                if (_talang && _bagian.nilai == 0) _bagian.nilai = _n ~/ 2;
-              }),
-              ket: _talang
-                  ? 'Kamu ${rupiah(_milikku.clamp(0, _n))}, teman ${rupiah(_bagianTeman)}'
-                  : 'Bagiannya masuk ke Talangan',
-            ),
-        ]),
-        const SizedBox(height: 18),
-        if (_talang) ...[
-          Bagian('Nama teman', Isian(_teman, petunjuk: 'Siapa', ubah: (_) => setState(() {}))),
-          Bagian('Bagian teman', IsianUang(_bagian, ubah: () => setState(() {}))),
-        ],
+        const SizedBox(height: 14),
         TombolBesar('Simpan', tap: _bisa ? _simpan : null),
       ],
     );
@@ -295,6 +323,9 @@ class _UangMasukState extends State<UangMasuk> {
   int? _pos;
   late int _dompet = dompetAwal(u, 'Bank');
 
+  /// Tabungan yang langsung diisi, null berarti nanti saja.
+  int? _untuk;
+
   @override
   void dispose() {
     _n.dispose();
@@ -303,6 +334,30 @@ class _UangMasukState extends State<UangMasuk> {
 
   List<int> get _bagi =>
       _pos == null ? u.pembagian : [for (var i = 0; i < 4; i++) i == _pos ? 100 : 0];
+
+  int get _tabungan => (_n.nilai * _bagi[2] / 100).round();
+
+  Future<void> _simpan() async {
+    final masuk = Transaksi(
+      pada: u.sekarang(),
+      jenis: Jenis.masuk,
+      jumlah: _n.nilai,
+      kategori: _dari,
+      bagi: _bagi,
+      dompet: _dompet,
+    );
+    await u.catatSemua([
+      masuk,
+      if (_untuk != null && _tabungan > 0)
+        u.pindahan(
+          (tabungan: false, id: _dompet),
+          (tabungan: true, id: _untuk!),
+          _tabungan,
+          (i) => namaTabungan(widget.p, i),
+        ),
+    ]);
+    if (mounted) Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) => Column(
@@ -324,7 +379,10 @@ class _UangMasukState extends State<UangMasuk> {
           const [null, 0, 1, 2, 3],
           (i) => i == null ? 'Dibagi ke semua pos' : namaPos[i],
           aktif: (i) => i == _pos,
-          tap: (i) => setState(() => _pos = i),
+          tap: (i) => setState(() {
+            _pos = i;
+            _untuk = i == 2 ? widget.p.diri.utama?.id ?? tabunganUmum : null;
+          }),
         ),
       ),
       Bagian('Masuk ke', PilihDompet(u, _dompet, (d) => setState(() => _dompet = d))),
@@ -335,25 +393,18 @@ class _UangMasukState extends State<UangMasuk> {
               if (_bagi[i] > 0) '${namaPos[i]} ${rupiah(_n.nilai * _bagi[i] ~/ 100)}',
           ].join(', '),
         ),
+      if (_bagi[2] > 0)
+        Bagian(
+          _n.nilai == 0 ? 'Tabungannya untuk apa' : 'Tabungan ${rupiah(_tabungan)} untuk apa',
+          Pilihanku<int?>(
+            [null, ...tujuanTabungan(widget.p)],
+            (i) => i == null ? 'Nanti saja' : namaTabungan(widget.p, i),
+            aktif: (i) => i == _untuk,
+            tap: (i) => setState(() => _untuk = i),
+          ),
+        ),
       const Keterangan('Uang yang diganti teman dicatat lewat Talangan, bukan di sini.'),
-      TombolBesar(
-        'Simpan',
-        tap: _n.nilai == 0
-            ? null
-            : () async {
-                await u.catat(
-                  Transaksi(
-                    pada: u.sekarang(),
-                    jenis: Jenis.masuk,
-                    jumlah: _n.nilai,
-                    kategori: _dari,
-                    bagi: _bagi,
-                    dompet: _dompet,
-                  ),
-                );
-                if (context.mounted) Navigator.pop(context);
-              },
-      ),
+      TombolBesar('Simpan', tap: _n.nilai == 0 ? null : _simpan),
     ],
   );
 }
@@ -397,7 +448,7 @@ class _LayarTransaksiState extends State<LayarTransaksi> {
       (grup[tanggalSaja(t.pada)] ??= []).add(t);
     }
     return [
-      Isian(_cari, petunjuk: 'Cari transaksi', ubah: (_) => setState(() {})),
+      Isian(_cari, petunjuk: 'Cari nama atau catatan', ubah: (_) => setState(() {})),
       const SizedBox(height: 12),
       Pilihanku(
         const ['Semua', 'Keluar', 'Masuk', 'Talangan', 'Sedekah'],
@@ -408,7 +459,7 @@ class _LayarTransaksiState extends State<LayarTransaksi> {
       if (semua.isEmpty) const Keterangan('Tidak ada yang cocok.'),
       for (final e in grup.entries) ...[
         SubJudul(sebutHari(e.key, widget.p.hariIni)),
-        Kartu([for (final t in e.value) barisTransaksi(context, widget.p, t)]),
+        Kartu([for (final t in e.value) barisTransaksi(context, widget.p, t, tanpaHari: true)]),
       ],
       if (semua.length > _batas) ...[
         const SizedBox(height: 14),

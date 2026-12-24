@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/alarm_android.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'sholat.dart';
+import 'umum.dart';
 
 class LembarIzin extends StatelessWidget {
   const LembarIzin(this.p, {super.key});
@@ -22,23 +24,25 @@ class LembarIzin extends StatelessWidget {
             style: isi(15, warna: Warna.teksRedup),
           ),
           const SizedBox(height: 14),
-          _Baris(p, 'notif', 'Notifikasi', 'Menampilkan alarm dan pengingat', i.notif),
-          _Baris(p, 'tepat', 'Alarm tepat waktu', 'Bunyi pas di menitnya', i.tepat),
-          _Baris(
-            p,
-            'layar',
-            'Tampil di layar terkunci',
-            'Tombol alarm langsung kelihatan',
-            i.layar,
-          ),
-          _Baris(
-            p,
-            'baterai',
-            'Baterai tanpa batasan',
-            'Tidak ditahan penghemat baterai',
-            i.baterai,
-          ),
-          ..._khusus(i),
+          Kartu([
+            _Baris(p, 'notif', 'Notifikasi', 'Menampilkan alarm dan pengingat', i.notif),
+            _Baris(p, 'tepat', 'Alarm tepat waktu', 'Bunyi pas di menitnya', i.tepat),
+            _Baris(
+              p,
+              'layar',
+              'Tampil di layar terkunci',
+              'Tombol alarm langsung kelihatan',
+              i.layar,
+            ),
+            _Baris(
+              p,
+              'baterai',
+              'Baterai tanpa batasan',
+              'Tidak ditahan penghemat baterai',
+              i.baterai,
+            ),
+            ..._khusus(i),
+          ]),
         ],
       );
     },
@@ -71,9 +75,7 @@ class _Baris extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+    padding: const EdgeInsets.symmetric(vertical: 14),
     child: Row(
       children: [
         Expanded(
@@ -87,20 +89,17 @@ class _Baris extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         if (sudah == true)
-          const Padding(
-            padding: EdgeInsets.all(10),
-            child: Icon(Icons.check_circle, color: Warna.hijau, semanticLabel: 'Sudah aktif'),
+          Container(
+            constraints: const BoxConstraints(minWidth: 84, minHeight: 44),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Warna.hijauTua,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Text('Aktif', style: isi(14, tebal: 700, warna: Colors.white)),
           )
         else
-          FilledButton(
-            onPressed: () => p.android.bukaIzin(jenis),
-            style: FilledButton.styleFrom(
-              backgroundColor: sudah == false ? Warna.kuning : Warna.dasar,
-              foregroundColor: Warna.teks,
-              minimumSize: const Size(72, 44),
-            ),
-            child: Text('Buka', style: isi(14, tebal: 700)),
-          ),
+          TombolKecil(sudah == false ? 'Izinkan' : 'Buka', () => p.android.bukaIzin(jenis)),
       ],
     ),
   );

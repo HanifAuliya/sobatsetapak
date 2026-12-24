@@ -45,22 +45,117 @@ ThemeData tema() => ThemeData(
   ),
 );
 
+enum Bentuk { tambah, kurang, centang, kiri, kanan, silang, scan }
+
+/// Ikon garis tebal berujung bulat, sama seperti di rancangan.
+class Ikon extends StatelessWidget {
+  const Ikon(this.bentuk, {super.key, this.size, this.color});
+  final Bentuk bentuk;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size ?? 20),
+    painter: _Garis(bentuk, color ?? IconTheme.of(context).color ?? Warna.teks),
+  );
+}
+
+class _Garis extends CustomPainter {
+  const _Garis(this.bentuk, this.warna);
+  final Bentuk bentuk;
+  final Color warna;
+
+  @override
+  void paint(Canvas c, Size s) {
+    c.scale(s.width / 20);
+    final kuas = Paint()
+      ..color = warna
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final garis = switch (bentuk) {
+      Bentuk.tambah => const [
+        [Offset(10, 4.5), Offset(10, 15.5)],
+        [Offset(4.5, 10), Offset(15.5, 10)],
+      ],
+      Bentuk.kurang => const [
+        [Offset(4.5, 10), Offset(15.5, 10)],
+      ],
+      Bentuk.centang => const [
+        [Offset(4.5, 10.5), Offset(8.5, 14.2), Offset(15.5, 6.2)],
+      ],
+      Bentuk.kiri => const [
+        [Offset(12.5, 4), Offset(6.5, 10), Offset(12.5, 16)],
+      ],
+      Bentuk.kanan => const [
+        [Offset(7.5, 4), Offset(13.5, 10), Offset(7.5, 16)],
+      ],
+      Bentuk.silang => const [
+        [Offset(5, 5), Offset(15, 15)],
+        [Offset(15, 5), Offset(5, 15)],
+      ],
+      Bentuk.scan => const [
+        [Offset(3, 7), Offset(3, 3), Offset(7, 3)],
+        [Offset(13, 3), Offset(17, 3), Offset(17, 7)],
+        [Offset(17, 13), Offset(17, 17), Offset(13, 17)],
+        [Offset(7, 17), Offset(3, 17), Offset(3, 13)],
+        [Offset(6.5, 10), Offset(13.5, 10)],
+      ],
+    };
+    for (final g in garis) {
+      c.drawPath(Path()..addPolygon(g, false), kuas);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Garis l) => l.bentuk != bentuk || l.warna != warna;
+}
+
 class TombolBesar extends StatelessWidget {
-  const TombolBesar(this.label, {super.key, this.tap, this.utama = true});
+  const TombolBesar(
+    this.label, {
+    super.key,
+    this.tap,
+    this.utama = true,
+    this.tambah = false,
+    this.gelap = false,
+  });
   final String label;
   final VoidCallback? tap;
   final bool utama;
+
+  /// Dengan tanda tambah di depan tulisannya.
+  final bool tambah;
+
+  /// Hijau tua, untuk di atas kartu kuning.
+  final bool gelap;
 
   @override
   Widget build(BuildContext context) => FilledButton(
     onPressed: tap,
     style: FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(56),
-      backgroundColor: utama ? Warna.kuning : Colors.white,
-      foregroundColor: Warna.teks,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      backgroundColor: gelap
+          ? Warna.hijauTua
+          : utama
+          ? Warna.kuning
+          : Colors.white,
+      foregroundColor: gelap ? Colors.white : Warna.teks,
       textStyle: isi(17, tebal: 700),
     ),
-    child: Text(label, textAlign: TextAlign.center),
+    child: tambah
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Ikon(Bentuk.tambah),
+              const SizedBox(width: 8),
+              Flexible(child: Text(label, textAlign: TextAlign.center)),
+            ],
+          )
+        : Text(label, textAlign: TextAlign.center),
   );
 }
 

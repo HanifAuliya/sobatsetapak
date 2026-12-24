@@ -119,6 +119,10 @@ class Diri extends ChangeNotifier {
   Set<String> libur = {};
   Map<String, int> berat = {};
 
+  /// Kuncinya id impian.
+  Map<int, Uint8List> foto = {};
+  Map<int, int> _waktuFoto = {};
+
   /// Kuncinya tanggal.
   Map<String, Curah> curah = {};
 
@@ -144,6 +148,12 @@ class Diri extends ChangeNotifier {
           status: b['status']! as String,
         ),
     ];
+    final waktu = await db.waktuFoto();
+    foto = {
+      for (final e in waktu.entries)
+        e.key: _waktuFoto[e.key] == e.value ? foto[e.key]! : await db.foto(e.key),
+    };
+    _waktuFoto = waktu;
     tahapan = [
       for (final b in await db.semua('tahapan', urut: 'id'))
         Tahapan(b['id']! as int, b['impian_id']! as int, b['nama']! as String, b['selesai'] == 1),
@@ -248,6 +258,41 @@ class Diri extends ChangeNotifier {
     }
     await muat();
     return id;
+  }
+
+  /// Null menghapus fotonya.
+  Future<void> simpanFoto(int impian, Uint8List? isi) async {
+    isi == null
+        ? await db.hapus('foto', {'impian_id': impian})
+        : await db.simpanFoto(impian, sekarang().millisecondsSinceEpoch, isi);
+    _waktuFoto.remove(impian);
+    await muat();
+  }
+
+  /// Uang yang sudah ditabung pindah ke tabungan umum, dan kebiasaannya tetap jalan.
+  /// Uang dan kebiasaan perlu dimuat ulang setelah ini.
+  Future<void> hapusImpian(int id) async {
+    final transaksi = await db.semua('transaksi');
+    final kebiasaan = await db.semua('kebiasaan');
+    final lain = impian.where((i) => i.id != id && i.aktif).firstOrNull;
+    final utamanya = utama?.id == id;
+    await db.sekaligus((d) async {
+      for (final t in transaksi) {
+        if (t['impian_id'] == id || t['dari_impian_id'] == id) {
+          await d.ubah('transaksi', t['id']! as int, {
+            if (t['impian_id'] == id) 'impian_id': 0,
+            if (t['dari_impian_id'] == id) 'dari_impian_id': 0,
+          });
+        }
+      }
+      for (final k in kebiasaan) {
+        if (k['impian_id'] == id) await d.ubah('kebiasaan', k['id']! as int, {'impian_id': null});
+      }
+      await d.hapus('tahapan', 'impian_id', id);
+      await d.hapus('foto', 'impian_id', id);
+      await d.hapus('impian', 'id', id);
+      if (utamanya && lain != null) await d.ubah('impian', lain.id, {'utama': 1});
+    });
   }
 
   Future<void> jadikanUtama(int id) async {

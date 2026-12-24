@@ -86,46 +86,162 @@ class _ScanNotaState extends State<ScanNota> {
   }
 
   @override
-  Widget build(BuildContext context) => Halaman(
-    widget.p,
-    'Scan nota',
-    (context) => _sibuk
-        ? [
-            const SizedBox(height: 80),
-            const Center(child: CircularProgressIndicator()),
-            const SizedBox(height: 18),
-            Center(child: Text('Membaca nota...', style: isi(17, tebal: 600))),
-          ]
-        : [
-            if (_gagal)
-              const KartuHijau(
-                atas: 'Notanya belum terbaca',
-                besar: 'Coba sekali lagi',
-                bawah: 'Foto di tempat terang dan ratakan kertasnya. Bisa juga isi sendiri.',
-              )
-            else
-              const KartuHijau(
-                atas: 'Foto notanya, pilih yang kamu bayar',
-                besar: 'Luruskan nota',
-                bawah:
-                    'Pastikan nama barang dan harganya masuk semua. Dibaca langsung di HP, '
-                    'tanpa internet.',
-              ),
-            const SizedBox(height: 18),
-            TombolBesar('Ambil foto', tap: () => _foto(ImageSource.camera)),
-            const SizedBox(height: 8),
-            TombolBesar('Dari galeri', utama: false, tap: () => _foto(ImageSource.gallery)),
-            const SizedBox(height: 8),
-            TombolBesar(
-              'Isi manual',
-              utama: false,
-              tap: () => Navigator.pushReplacement(
-                context,
-                MaterialPageRoute<void>(builder: (_) => CatatKeluar(widget.p)),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFF101A17),
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                TombolBulat(
+                  Bentuk.silang,
+                  'Tutup',
+                  () => Navigator.pop(context),
+                  latar: const Color(0xFFE3E9E4),
+                ),
+                Expanded(
+                  child: Text(
+                    'Scan nota',
+                    textAlign: TextAlign.center,
+                    style: isi(17, tebal: 700, warna: Colors.white),
+                  ),
+                ),
+                const SizedBox(width: 44),
+              ],
+            ),
+            Expanded(
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: 0.73,
+                  child: CustomPaint(
+                    painter: const _Bingkai(),
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Center(child: SingleChildScrollView(child: _pesan())),
+                    ),
+                  ),
+                ),
               ),
             ),
+            const SizedBox(height: 18),
+            if (!_sibuk)
+              Row(
+                children: [
+                  Expanded(child: _samping('Dari galeri', () => _foto(ImageSource.gallery))),
+                  Semantics(
+                    button: true,
+                    label: 'Ambil foto',
+                    child: GestureDetector(
+                      onTap: () => _foto(ImageSource.camera),
+                      child: Container(
+                        width: 84,
+                        height: 84,
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 5),
+                        ),
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(color: Warna.kuning, shape: BoxShape.circle),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: _samping(
+                      'Isi manual',
+                      () => Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute<void>(builder: (_) => CatatKeluar(widget.p)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
           ],
+        ),
+      ),
+    ),
   );
+
+  Widget _samping(String t, VoidCallback tap) => TextButton(
+    onPressed: tap,
+    child: Text(
+      t,
+      textAlign: TextAlign.center,
+      style: isi(15, tebal: 700, warna: Colors.white),
+    ),
+  );
+
+  Widget _pesan() {
+    final (j, k) = _sibuk
+        ? ('Membaca nota...', '')
+        : _gagal
+        ? (
+            'Notanya belum terbaca',
+            'Foto di tempat terang dan ratakan kertasnya. Bisa juga isi sendiri.',
+          )
+        : (
+            'Luruskan nota',
+            'Ketuk tombol kuning untuk membuka kamera. Pastikan nama barang dan harganya '
+                'masuk semua.',
+          );
+    return Column(
+      children: [
+        if (_sibuk) ...[
+          const CircularProgressIndicator(color: Warna.kuning),
+          const SizedBox(height: 18),
+        ],
+        Text(
+          j,
+          textAlign: TextAlign.center,
+          style: judul(24, warna: Colors.white),
+        ),
+        if (k.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            k,
+            textAlign: TextAlign.center,
+            style: isi(16, warna: KartuHijau.redup),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Empat sudut bingkai kamera.
+class _Bingkai extends CustomPainter {
+  const _Bingkai();
+
+  @override
+  void paint(Canvas c, Size s) {
+    final cat = Paint()
+      ..color = Warna.kuning
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 5;
+    for (final (x, y) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)]) {
+      c
+        ..save()
+        ..translate(x > 0 ? 3 : s.width - 3, y > 0 ? 3 : s.height - 3)
+        ..scale(x, y)
+        ..drawPath(
+          Path()
+            ..moveTo(0, 36)
+            ..lineTo(0, 12)
+            ..quadraticBezierTo(0, 0, 12, 0)
+            ..lineTo(36, 0),
+          cat,
+        )
+        ..restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Bingkai l) => false;
 }
 
 class PeriksaNota extends StatefulWidget {
@@ -237,40 +353,47 @@ class _PeriksaNotaState extends State<PeriksaNota> {
         const SizedBox(height: 8),
         Kartu([
           for (final (i, b) in _barang.indexed)
-            Row(
-              children: [
-                Expanded(
-                  child: BarisCentang(
-                    b.nama,
-                    _pilih[i],
-                    () => setState(() => _pilih[i] = !_pilih[i]),
-                    kanan: rupiah(b.harga),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Perbaiki ${b.nama}',
-                  onPressed: () => _ubah(i),
-                  icon: const Icon(Icons.edit_outlined, size: 20, color: Warna.teksRedup),
-                ),
-              ],
+            BarisCentang(
+              b.nama,
+              _pilih[i],
+              () => setState(() => _pilih[i] = !_pilih[i]),
+              kanan: rupiah(b.harga),
+              kotak: true,
+              ujung: IconButton(
+                tooltip: 'Perbaiki ${b.nama}',
+                onPressed: () => _ubah(i),
+                icon: const Icon(Icons.edit_outlined, size: 20, color: Warna.teksRedup),
+              ),
             ),
           BarisMenu('Tambah barang', 'Kalau ada yang tidak terbaca', _ubah),
         ]),
         const SizedBox(height: 14),
-        Kartu([
-          BarisNilai('Barang yang kamu pilih', rupiah(_dipilih)),
-          BarisNilai(
-            'Pajak, layanan, dan diskon',
-            rupiah(_bagian - _dipilih),
-            ket: 'Sesuai porsimu dari ${rupiah(_biaya)}. Ketuk untuk memperbaiki.',
-            tap: () => bukaLembar<void>(
-              context,
-              'Pajak dan layanan',
-              _Biaya(_biaya, (n) => setState(() => _biaya = n)),
-            ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          decoration: BoxDecoration(color: Warna.hijauTua, borderRadius: BorderRadius.circular(28)),
+          child: Column(
+            children: [
+              _jumlah('Barang yang kamu pilih', _dipilih),
+              InkWell(
+                onTap: () => bukaLembar<void>(
+                  context,
+                  'Pajak dan layanan',
+                  _Biaya(_biaya, (n) => setState(() => _biaya = n)),
+                ),
+                child: _jumlah('Pajak sesuai porsimu, ketuk untuk ubah', _bagian - _dipilih),
+              ),
+              const Divider(height: 20, color: Warna.hijau),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Bagianmu', style: isi(17, tebal: 700, warna: Colors.white)),
+                  ),
+                  Text(rupiah(_bagian), style: judul(28, tebal: 800, warna: Warna.kuning)),
+                ],
+              ),
+            ],
           ),
-          BarisNilai('Bagianmu', rupiah(_bagian)),
-        ]),
+        ),
         const SizedBox(height: 18),
         if (adaSisa) ...[
           Bagian(
@@ -309,6 +432,19 @@ class _PeriksaNotaState extends State<PeriksaNota> {
     );
   }
 }
+
+Widget _jumlah(String nama, int n) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 5),
+  child: Row(
+    children: [
+      Expanded(
+        child: Text(nama, style: isi(15, warna: KartuHijau.redup)),
+      ),
+      const SizedBox(width: 10),
+      Text(rupiah(n), style: isi(15, warna: KartuHijau.redup)),
+    ],
+  ),
+);
 
 class _IsiBarang extends StatefulWidget {
   const _IsiBarang(this.b, this.simpan);

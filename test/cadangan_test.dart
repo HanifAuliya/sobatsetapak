@@ -20,6 +20,7 @@ void main() {
     final u = Uang(db, () => DateTime(2026, 12, 24));
     await u.muat();
     await u.simpanDompet('Bank', 70000, d: u.dompet[1]);
+    await db.simpanFoto(1, 5, Uint8List.fromList([9, 8, 7]));
     final berkas = await kunciCadangan(await db.ekspor(), 'rahasia');
     expect(utf8.decode(berkas, allowMalformed: true), isNot(contains('sholat_wajib')));
 
@@ -29,6 +30,7 @@ void main() {
     await db.impor(await bukaCadangan(berkas, 'rahasia'));
     await u.muat();
     expect(u.saldoTotal, 70000);
+    expect(await db.foto(1), [9, 8, 7]);
     final h = DateTime(2026, 12, 24);
     expect(await db.sholat(h, h), {'2026-12-24/0': Status.awal});
 

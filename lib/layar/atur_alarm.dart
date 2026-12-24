@@ -115,7 +115,7 @@ class _LembarAturAlarmState extends State<LembarAturAlarm> {
               IconButton(
                 tooltip: 'Kurangi',
                 onPressed: _a.koreksi > -15 ? () => _ubah(_a.ubah(koreksi: _a.koreksi - 1)) : null,
-                icon: const Icon(Icons.remove),
+                icon: const Ikon(Bentuk.kurang),
               ),
               SizedBox(
                 width: 36,
@@ -128,7 +128,7 @@ class _LembarAturAlarmState extends State<LembarAturAlarm> {
               IconButton(
                 tooltip: 'Tambah',
                 onPressed: _a.koreksi < 15 ? () => _ubah(_a.ubah(koreksi: _a.koreksi + 1)) : null,
-                icon: const Icon(Icons.add),
+                icon: const Ikon(Bentuk.tambah),
               ),
             ],
           ),

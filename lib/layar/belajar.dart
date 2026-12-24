@@ -56,7 +56,7 @@ class DaftarBelajar extends StatelessWidget {
                         Text(k.nama, style: isi(16, tebal: 700)),
                         Text(
                           '${h == p.hariIni ? 'Hari ini' : namaHari[h.weekday - 1]}, '
-                          '${k.kapan.toLowerCase()}',
+                          '${kecil(k.kapan)}',
                           style: isi(14, warna: Warna.teksRedup),
                         ),
                       ],

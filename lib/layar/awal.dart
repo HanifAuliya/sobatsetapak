@@ -8,6 +8,7 @@ import '../tema.dart';
 import 'izin.dart';
 import 'latihan.dart';
 import 'lembar.dart';
+import 'logo.dart';
 import 'lokasi.dart';
 import 'pembuka.dart';
 import 'sholat.dart';
@@ -134,22 +135,22 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
                         IconButton(
                           tooltip: 'Kembali',
                           onPressed: () => setState(() => _langkah--),
-                          icon: const Icon(Icons.chevron_left),
+                          icon: const Ikon(Bentuk.kiri),
                         ),
                         Expanded(
                           child: Semantics(
                             label: 'Langkah $_langkah dari 6',
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 for (var i = 1; i <= 6; i++)
-                                  Container(
-                                    width: i == _langkah ? 28 : 12,
-                                    height: 12,
-                                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                                    decoration: BoxDecoration(
-                                      color: i <= _langkah ? Warna.kuning : const Color(0xFFC3D3C9),
-                                      borderRadius: BorderRadius.circular(6),
+                                  Padding(
+                                    padding: EdgeInsets.only(left: 6, top: i.isEven ? 8 : 0),
+                                    child: RotatedBox(
+                                      quarterTurns: 1,
+                                      child: Tapak(
+                                        i <= _langkah ? Warna.kuning : const Color(0xFFC3D3C9),
+                                        ukuran: 23,
+                                      ),
                                     ),
                                   ),
                               ],
@@ -193,11 +194,35 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
         );
 
   List<Widget> _kepala(String j, String k) => [
-    Text(j, style: judul(30)),
-    const SizedBox(height: 6),
+    Text(j, style: judul(34, tebal: 800)),
+    const SizedBox(height: 10),
     Text(k, style: isi(16, warna: Warna.teksRedup)),
     const SizedBox(height: 22),
   ];
+
+  Widget _pos(int i) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        width: 12,
+        height: 12,
+        margin: const EdgeInsets.only(top: 5, right: 8),
+        decoration: BoxDecoration(color: warnaPos[i], shape: BoxShape.circle),
+      ),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${namaPos[i]} ${p.uang.pembagian[i]}%', style: isi(15, tebal: 600)),
+            Text(
+              rupiah(_gaji.nilai * p.uang.pembagian[i] ~/ 100),
+              style: isi(15, warna: Warna.teksRedup),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 
   List<Widget> _isi() {
     void ubah([Object? _]) => setState(() {});
@@ -208,11 +233,11 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
           ..._kepala('Kenalan dulu, yuk', 'Cuma sekali di awal. Tanpa email dan kata sandi.'),
           Center(
             child: CircleAvatar(
-              radius: 52,
+              radius: 64,
               backgroundColor: Warna.hijauTua,
               child: Text(
                 n.isEmpty ? '?' : n.characters.first.toUpperCase(),
-                style: judul(46, tebal: 800, warna: Warna.kuning),
+                style: judul(56, tebal: 800, warna: Warna.kuning),
               ),
             ),
           ),
@@ -228,6 +253,29 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
       case 2:
         return [
           ..._kepala('Mau sampai ke mana?', 'Tulis satu impian utama. Ini jadi puncak bukitmu.'),
+          Container(
+            height: 210,
+            clipBehavior: Clip.antiAlias,
+            alignment: Alignment.topCenter,
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+            decoration: BoxDecoration(
+              color: Warna.hijauTua,
+              borderRadius: BorderRadius.circular(28),
+            ),
+            child: CustomPaint(
+              painter: const _Bukit(),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Text(
+                  _impian.text.trim().isEmpty ? 'Puncakmu' : _impian.text.trim(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: judul(23, warna: Colors.white),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
           Bagian('Impian utamaku', Isian(_impian, petunjuk: 'Misalnya Umrah', ubah: ubah)),
           Bagian(
             'Atau mulai dari contoh',
@@ -289,19 +337,18 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
         return [
           ..._kepala('Uangmu dibagi dulu', 'Baru dibelanjakan. Semua bisa diubah nanti.'),
           Bagian('Gaji per bulan', IsianUang(_gaji, ubah: ubah)),
-          Kartu([
-            for (final (i, n) in namaPos.indexed)
-              BarisNilai(
-                '$n ${p.uang.pembagian[i]}%',
-                rupiah(_gaji.nilai * p.uang.pembagian[i] ~/ 100),
-                kanan: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(color: warnaPos[i], shape: BoxShape.circle),
-                ),
+          PalangPos(p.uang.pembagian),
+          const SizedBox(height: 10),
+          for (final k in [0, 2])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final i in [k, k + 1]) Expanded(child: _pos(i)),
+                ],
               ),
-          ]),
-          const SizedBox(height: 14),
+            ),
           Kartu([
             BarisAtur(
               'Tanggal gajian',
@@ -347,24 +394,38 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
             ),
           ),
           if (_gerak != null) ...[
-            Kartu([
-              BarisAtur(
-                _gerak!,
-                '$_target',
-                ket: '$sat per set',
-                kurang: _target > l ? () => setState(() => _target -= l) : null,
-                tambah: () => setState(() => _target += l),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              decoration: BoxDecoration(
+                color: Warna.hijauTua,
+                borderRadius: BorderRadius.circular(28),
               ),
-            ]),
+              child: Row(
+                children: [
+                  TombolBulat(
+                    Bentuk.kurang,
+                    'Kurangi',
+                    _target > l ? () => setState(() => _target -= l) : null,
+                  ),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Text('$_target', style: judul(48, tebal: 800, warna: Warna.kuning)),
+                        Text('$sat per set', style: isi(15, warna: KartuHijau.redup)),
+                      ],
+                    ),
+                  ),
+                  TombolBulat(Bentuk.tambah, 'Tambah', () => setState(() => _target += l)),
+                ],
+              ),
+            ),
             const SizedBox(height: 18),
             Bagian(
               'Hari latihan',
-              Pilihanku(
-                List.generate(7, (i) => i),
-                (i) => namaHariPendek[i],
-                aktif: (i) => _hari & (1 << i) != 0,
-                tap: (i) => setState(() => _hari ^= 1 << i),
-              ),
+              Petak(7, [
+                for (var i = 0; i < 7; i++)
+                  (namaHariPendek[i], _hari & (1 << i) != 0, () => setState(() => _hari ^= 1 << i)),
+              ], latar: Colors.white),
             ),
             Text(
               'Hari lain istirahat, tidak dihitung bolong.',
@@ -376,6 +437,53 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
         return [..._kepala('Izin terakhir', 'Semua catatanmu disimpan di HP ini.'), LembarIzin(p)];
     }
   }
+}
+
+/// Bukit dengan jalan setapak ke benderanya.
+class _Bukit extends CustomPainter {
+  const _Bukit();
+
+  @override
+  void paint(Canvas c, Size s) {
+    // Ruang gambarnya termasuk jarak tepi kartu.
+    c
+      ..translate(-20, 0)
+      ..scale((s.width + 40) / 350, 1);
+    c
+      ..drawPath(
+        Path()
+          ..moveTo(0, 192)
+          ..cubicTo(90, 170, 130, 96, 180, 96)
+          ..cubicTo(230, 96, 280, 150, 350, 162)
+          ..lineTo(350, 200)
+          ..lineTo(0, 200)
+          ..close(),
+        Paint()..color = Warna.hijau,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(180, 98)
+          ..cubicTo(160, 140, 215, 140, 208, 160)
+          ..cubicTo(200, 178, 130, 180, 96, 200),
+        Paint()
+          ..color = const Color(0xFF3A8A70)
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 16,
+      )
+      ..drawRect(const Rect.fromLTWH(178, 56, 4, 42), Paint()..color = Colors.white)
+      ..drawPath(
+        Path()
+          ..moveTo(182, 56)
+          ..lineTo(208, 66)
+          ..lineTo(182, 76)
+          ..close(),
+        Paint()..color = Warna.kuning,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_Bukit l) => false;
 }
 
 class _Pembuka extends StatelessWidget {

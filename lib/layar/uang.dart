@@ -1,11 +1,14 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../data/evaluasi.dart';
 import '../data/jadwal.dart';
 import '../data/uang.dart';
 import '../pengendali.dart';
 import '../tema.dart';
 import 'catat_uang.dart';
-import 'impian.dart';
+import 'tabungan.dart';
 import 'laporan.dart';
 import 'lembar.dart';
 import 'scan.dart';
@@ -14,9 +17,23 @@ import 'umum.dart';
 
 const warnaPos = [Warna.kuning, Warna.oranye, Color(0xFF3A8A70), Warna.hijauMuda];
 
+/// Batang pembanding untuk bulan atau hari yang lalu.
+const hijauLalu = Color(0xFFB5C8BE);
+
 class LayarUang extends StatelessWidget {
   const LayarUang(this.p, {super.key});
   final Pengendali p;
+
+  String _ketPos(int i) {
+    final u = p.uang;
+    final belum = u.belumBayar.fold(0, (a, t) => a + t.jumlah);
+    final setoran = p.diri.impian.where((x) => x.aktif && x.setoran > 0);
+    return i == 0 && belum > 0
+        ? 'Termasuk ${rupiah(belum)} untuk pengeluaran tetap'
+        : i == 2 && setoran.isNotEmpty
+        ? setoran.map((x) => '${x.nama} ${rupiah(x.setoran)}').join(', ')
+        : 'Dari jatah ${rupiah(u.jatahPos(i))}';
+  }
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -26,7 +43,6 @@ class LayarUang extends StatelessWidget {
         final u = p.uang;
         final h = u.hariIni;
         final awal = DateTime(h.year, h.month);
-        final keluar = u.keluar(awal, h);
         final infaq = u.sedekah(awal, h);
         final terakhir = u.transaksi.take(4).toList();
         return ListView(
@@ -51,32 +67,36 @@ class LayarUang extends StatelessWidget {
                 Expanded(
                   child: _Tombol(
                     'Pengeluaran',
-                    Icons.remove,
+                    Bentuk.kurang,
                     () => buka(context, CatatKeluar(p)),
                     utama: true,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _Tombol('Scan nota', Icons.receipt_long, () => buka(context, ScanNota(p))),
+                  child: _Tombol('Scan nota', Bentuk.scan, () => buka(context, ScanNota(p))),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: _Tombol(
                     'Uang masuk',
-                    Icons.add,
+                    Bentuk.tambah,
                     () => bukaLembar<void>(context, 'Uang masuk', UangMasuk(p)),
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+            _LaporanHari(p),
+            const SizedBox(height: 14),
+            _LaporanBulan(p),
             if (u.adaJatah) ...[
               SubJudul('Sisa tiap pos', aksi: 'Atur', tap: () => buka(context, LayarPembagian(p))),
               Kotak(
                 Column(
                   children: [
                     for (var i = 0; i < 4; i++) ...[
-                      if (i > 0) const SizedBox(height: 14),
+                      if (i > 0) const SizedBox(height: 22),
                       Row(
                         children: [
                           Expanded(child: Text(namaPos[i], style: isi(16, tebal: 700))),
@@ -85,58 +105,67 @@ class LayarUang extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Batang(u.sisaPos(i) / u.jatahPos(i), warnaPos[i]),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(_ketPos(i), style: isi(14, warna: Warna.teksRedup)),
+                      ),
                     ],
                   ],
                 ),
               ),
             ],
             const SubJudul('Kelola'),
-            Kartu([
-              BarisMenu(
-                'Laporan ${namaBulan[h.month - 1]}',
-                'Grafik dan perbandingan',
-                () => buka(context, LayarLaporan(p)),
-                kanan: rupiahPendek(keluar),
-              ),
-              BarisMenu(
+            _Kisi([
+              _Ubin(
                 'Infaq dan sedekah',
+                rupiah(infaq),
                 u.infaqMingguIni ? 'Minggu ini sudah ada' : 'Minggu ini belum ada',
                 () => buka(context, LayarInfaq(p)),
-                kanan: rupiahPendek(infaq),
               ),
-              BarisMenu(
+              _Ubin(
                 'Pengeluaran tetap',
+                rupiah(u.totalTetap),
                 u.tetap.isEmpty
-                    ? 'Listrik, internet, langganan'
+                    ? 'Listrik, internet'
+                    : u.belumBayar.isEmpty
+                    ? 'Semua sudah lunas'
                     : '${u.belumBayar.length} belum dibayar',
                 () => buka(context, LayarTetap(p)),
-                kanan: rupiahPendek(u.totalTetap),
               ),
-              BarisMenu(
+              _Ubin(
                 'Talangan',
+                rupiah(u.totalTalangan),
                 u.belumDiganti.isEmpty
                     ? 'Tidak ada yang ditunggu'
                     : '${u.belumDiganti.length} belum diganti',
                 () => buka(context, LayarTalangan(p)),
-                kanan: rupiahPendek(u.totalTalangan),
               ),
-              BarisMenu(
+              _Ubin(
                 'Anggaran belanja',
-                u.belanja.isEmpty ? 'Rencanakan sebelum ke toko' : '${u.belanja.length} barang',
+                rupiah(u.totalRencana),
+                u.belanja.isEmpty
+                    ? 'Rencanakan dulu'
+                    : '${u.rencana.where((b) => b.jadi).length} barang direncanakan',
                 () => buka(context, LayarBelanja(p)),
               ),
-              BarisMenu(
+              _Ubin(
                 'Tabungan impian',
-                'Terpisah dari saldo belanja',
+                rupiah(u.tabunganTotal),
+                p.diri.impian.where((i) => i.aktif).isEmpty
+                    ? 'Isi dan pilih untuk apa'
+                    : p.diri.impian.where((i) => i.aktif).map((i) => i.nama).join(', '),
                 () => buka(context, LayarTabungan(p)),
-                kanan: rupiahPendek(u.tabunganTotal),
               ),
-              BarisMenu(
+              _Ubin(
                 'Dompet',
+                '${u.dompet.length} dompet',
                 u.dompet.map((d) => d.nama).join(', '),
                 () => buka(context, LayarDompet(p)),
-                kanan: rupiahPendek(u.saldoTotal),
               ),
+            ]),
+            const SizedBox(height: 8),
+            Kartu([
               BarisMenu(
                 'Zakat',
                 'Dicatat terpisah dari sedekah',
@@ -159,10 +188,188 @@ class LayarUang extends StatelessWidget {
   );
 }
 
+/// Ubin dua kolom yang sama tinggi di tiap barisnya.
+class _Kisi extends StatelessWidget {
+  const _Kisi(this.ubin);
+  final List<Widget> ubin;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var i = 0; i < ubin.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: 8),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: ubin[i]),
+              const SizedBox(width: 8),
+              Expanded(child: ubin[i + 1]),
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+class _Ubin extends StatelessWidget {
+  const _Ubin(this.nama, this.nilai, this.ket, this.tap);
+  final String nama, nilai, ket;
+  final VoidCallback tap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(22),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: tap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 92),
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(nama, style: isi(15, tebal: 700)),
+            const SizedBox(height: 6),
+            Text(nilai, maxLines: 1, overflow: TextOverflow.ellipsis, style: isi(17, tebal: 700)),
+            Text(
+              ket,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: isi(13, warna: Warna.teksRedup),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _LaporanHari extends StatelessWidget {
+  const _LaporanHari(this.p);
+  final Pengendali p;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = p.uang;
+    return _Ketuk(
+      () => buka(context, LayarLaporan(p, harian: true)),
+      Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Laporan hari ini', style: isi(17, tebal: 700)),
+                Text(
+                  'Keluar ${rupiah(u.keluar(u.hariIni, u.hariIni))}'
+                  '${u.adaJatah ? ' dari jatah ${rupiah(u.jatahHarian)}' : ''}',
+                  style: isi(15, warna: Warna.teksRedup),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text('Buka', style: isi(15, tebal: 700)),
+        ],
+      ),
+    );
+  }
+}
+
+class _LaporanBulan extends StatelessWidget {
+  const _LaporanBulan(this.p);
+  final Pengendali p;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = p.uang;
+    final h = u.hariIni;
+    final (a, b, la, lb) = rentang(DateTime(h.year, h.month), h);
+    final kini = u.keluar(a, b), lalu = u.keluar(la, lb);
+    final puncak = max(1, max(kini, lalu));
+    Widget baris(DateTime bulan, int n, Color warna, {required bool tebal}) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 82,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                namaBulan[bulan.month - 1],
+                style: isi(14, tebal: tebal ? 600 : 400, warna: tebal ? null : Warna.teksRedup),
+              ),
+            ),
+          ),
+          Expanded(child: Palang(n / puncak, warna, tinggi: 16)),
+          SizedBox(
+            width: 98,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                rupiah(n),
+                style: isi(14, tebal: tebal ? 700 : 400, warna: tebal ? null : Warna.teksRedup),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return _Ketuk(
+      () => buka(context, LayarLaporan(p)),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Laporan ${namaBulan[h.month - 1]}', style: isi(17, tebal: 700)),
+              ),
+              Text('Buka', style: isi(15, tebal: 700)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          baris(a, kini, Warna.hijauTua, tebal: true),
+          baris(la, lalu, hijauLalu, tebal: false),
+          const SizedBox(height: 10),
+          Text(
+            'Keluar sampai tanggal ${b.day}'
+            '${lalu == 0 || kini == lalu ? '' : ', ${kini < lalu ? 'turun' : 'naik'} ${rupiah((kini - lalu).abs())}'}',
+            style: isi(14, warna: Warna.teksRedup),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Ketuk extends StatelessWidget {
+  const _Ketuk(this.tap, this.anak);
+  final VoidCallback tap;
+  final Widget anak;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(22),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: tap,
+      child: Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 14), child: anak),
+    ),
+  );
+}
+
 class _Tombol extends StatelessWidget {
   const _Tombol(this.nama, this.ikon, this.tap, {this.utama = false});
   final String nama;
-  final IconData ikon;
+  final Bentuk ikon;
   final VoidCallback tap;
   final bool utama;
 
@@ -177,7 +384,7 @@ class _Tombol extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
         child: Column(
           children: [
-            Icon(ikon, color: Warna.teks),
+            Ikon(ikon, color: Warna.teks),
             const SizedBox(height: 6),
             FittedBox(child: Text(nama, style: isi(14, tebal: 700))),
           ],
@@ -211,12 +418,23 @@ class _SisaAman extends StatelessWidget {
     return KartuHijau(
       atas: lewat ? 'Lewat dari jatah hari ini' : 'Sisa aman hari ini',
       besar: rupiah(u.sisaAman.abs()),
-      bawah: 'Terpakai ${rupiah(u.terpakaiHariIni)} dari jatah ${rupiah(u.jatahHarian)}',
-      isinya: Batang(
-        u.jatahHarian == 0 ? 1 : u.terpakaiHariIni / u.jatahHarian,
-        lewat ? Warna.oranye : Warna.kuning,
-        dasar: Warna.hijau,
+      sorot: true,
+      isinya: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Batang(
+            u.jatahHarian == 0 || lewat ? 0 : u.sisaAman / u.jatahHarian,
+            Warna.kuning,
+            dasar: lewat ? Warna.oranye : Warna.hijau,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Terpakai ${rupiah(u.terpakaiHariIni)} dari jatah ${rupiah(u.jatahHarian)}',
+            style: isi(15, warna: KartuHijau.redup),
+          ),
+        ],
       ),
+      baris: [('Saldo semua dompet', rupiah(u.saldoTotal))],
     );
   }
 }
@@ -245,7 +463,7 @@ class _Gajian extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right),
+            const Ikon(Bentuk.kanan),
           ],
         ),
       ),
@@ -323,9 +541,27 @@ class Sisihkan extends StatelessWidget {
                     : () => bukaLembar<void>(
                         context,
                         'Setor ke ${i.nama}',
-                        Setor(p, impian: i.id, jumlah: i.setoran),
+                        PindahUang.setor(p, i.id, jumlah: i.setoran),
                       ),
                 kanan: rupiah(i.setoran),
+              ),
+            if (d.isEmpty && u.jatahPos(2) > 0)
+              BarisCentang(
+                'Tabungan',
+                u.sisaPos(2) <= 0,
+                u.sisaPos(2) <= 0
+                    ? null
+                    : () => bukaLembar<void>(
+                        context,
+                        'Isi tabungan',
+                        PindahUang(
+                          p,
+                          ke: (tabungan: true, id: p.diri.utama?.id ?? tabunganUmum),
+                          jumlah: u.sisaPos(2),
+                        ),
+                      ),
+                ket: 'Pilih mau untuk apa',
+                kanan: rupiah(u.sisaPos(2)),
               ),
             BarisCentang(
               'Pengeluaran tetap',
@@ -369,6 +605,9 @@ class _LayarPembagianState extends State<LayarPembagian> {
   late List<int> _v = [...u.pembagian];
   late int _tgl = u.tanggalGajian;
 
+  /// Yang belum punya gaji diminta mengisinya dulu.
+  late final _kosong = u.gaji == 0;
+
   @override
   void dispose() {
     _n.dispose();
@@ -387,53 +626,62 @@ class _LayarPembagianState extends State<LayarPembagian> {
   Widget build(BuildContext context) {
     final sisa = 100 - _v.reduce((a, b) => a + b);
     void ubah(int i, int d) => setState(() => _v = [..._v]..[i] += d);
+    final aman = max(0, _n.nilai * (_v[0] + _v[1]) / 100 - u.totalTetap) / 30 ~/ 100 * 100;
+    final gaji = [
+      Bagian('Gaji per bulan', IsianUang(_n, ubah: () => setState(() {}))),
+      Kartu([
+        BarisAtur(
+          'Tanggal gajian',
+          '$_tgl',
+          ket: 'Diingatkan untuk konfirmasi di tanggal ini',
+          kurang: _tgl > 1 ? () => setState(() => _tgl--) : null,
+          tambah: _tgl < 31 ? () => setState(() => _tgl++) : null,
+        ),
+      ]),
+      const SizedBox(height: 14),
+    ];
     return Halaman(
       widget.p,
       'Pembagian gaji',
       (_) => [
-        Bagian('Gaji per bulan', IsianUang(_n, ubah: () => setState(() {}))),
-        Kartu([
-          BarisAtur(
-            'Tanggal gajian',
-            '$_tgl',
-            ket: 'Diingatkan untuk konfirmasi di tanggal ini',
-            kurang: _tgl > 1 ? () => setState(() => _tgl--) : null,
-            tambah: _tgl < 31 ? () => setState(() => _tgl++) : null,
-          ),
-        ]),
-        const SubJudul('Dibagi ke empat pos'),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            height: 24,
-            child: Row(
-              children: [
-                for (var i = 0; i < 4; i++)
-                  if (_v[i] > 0)
+        KartuHijau(
+          atas: 'Gaji per bulan',
+          besar: rupiah(_n.nilai),
+          isinya: Column(
+            children: [
+              PalangPos(_v),
+              if (_n.nilai > 0) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
                     Expanded(
-                      flex: _v[i],
-                      child: ColoredBox(color: warnaPos[i], child: const SizedBox.expand()),
+                      child: Text('Aman dipakai', style: isi(15, warna: KartuHijau.redup)),
                     ),
-                if (sisa > 0)
-                  Expanded(
-                    flex: sisa,
-                    child: const ColoredBox(color: Warna.garis, child: SizedBox.expand()),
-                  ),
+                    Text(
+                      'sekitar ${rupiah(aman)} per hari',
+                      style: isi(16, tebal: 700, warna: Warna.kuning),
+                    ),
+                  ],
+                ),
               ],
-            ),
+            ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
+        if (_kosong) ...gaji,
         Kartu([
           for (var i = 0; i < 4; i++)
             BarisAtur(
               namaPos[i],
               '${_v[i]}%',
+              titik: warnaPos[i],
               ket: rupiah(_n.nilai * _v[i] ~/ 100),
               kurang: _v[i] >= 5 ? () => ubah(i, -5) : null,
               tambah: sisa >= 5 ? () => ubah(i, 5) : null,
             ),
         ]),
+        const SizedBox(height: 18),
+        if (!_kosong) ...gaji,
         Keterangan(
           sisa > 0
               ? 'Masih ada $sisa% yang belum dibagi.'
@@ -458,6 +706,7 @@ class _LayarInfaqState extends State<LayarInfaq> {
   late final _n = Nominal(u.targetInfaq);
   late int _dompet = dompetAwal(u, 'Tunai');
   String _jenis = jenisInfaq.first;
+  bool _rinci = false;
 
   @override
   void dispose() {
@@ -493,52 +742,104 @@ class _LayarInfaqState extends State<LayarInfaq> {
     }
     return [
       KartuHijau(
+        muda: true,
         atas: u.adaJatah ? 'Sisa jatah sampai gajian' : 'Disalurkan bulan ini',
         besar: rupiah(u.adaJatah ? u.sisaPos(3) : total),
-        bawah:
-            '${rupiah(total)} disalurkan di ${namaBulan[h.month - 1]}, '
-            '${rupiah(u.sedekah(DateTime(h.year), h))} tahun ini',
-      ),
-      const SizedBox(height: 14),
-      Row(
-        children: [
-          for (final (a, b) in minggu)
-            Expanded(
-              child: Column(
-                children: [
-                  Icon(
-                    u.sedekah(a, b) > 0 ? Icons.check_circle : Icons.circle_outlined,
-                    size: 32,
-                    color: u.sedekah(a, b) > 0
-                        ? Warna.hijauTua
-                        : a.isAfter(h)
-                        ? Warna.garis
-                        : const Color(0xFF6E8A80),
+        bawah: u.adaJatah
+            ? '${rupiah(total)} sudah disalurkan di ${namaBulan[h.month - 1]}'
+            : '${rupiah(u.sedekah(DateTime(h.year), h))} tahun ini',
+        isinya: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                for (final (i, (a, b)) in minggu.indexed) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Container(
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: u.sedekah(a, b) > 0
+                                ? Warna.hijauTua
+                                : a.isAfter(h)
+                                ? const Color(0x40FFFFFF)
+                                : null,
+                            borderRadius: BorderRadius.circular(14),
+                            border: u.sedekah(a, b) > 0 || a.isAfter(h)
+                                ? null
+                                : Border.all(color: Warna.hijauTua, width: 2),
+                          ),
+                          child: u.sedekah(a, b) > 0
+                              ? const Ikon(Bentuk.centang, size: 18, color: Warna.kuning)
+                              : null,
+                        ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            a == b ? '${a.day}' : '${a.day}–${b.day}',
+                            style: isi(13, tebal: 600),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  Text('${a.day}–${b.day}', style: isi(13, warna: Warna.teksRedup)),
                 ],
-              ),
+              ],
             ),
-        ],
-      ),
-      Keterangan(
-        u.infaqMingguIni
-            ? 'Minggu ini sudah ada infaq.'
-            : 'Minggu ini belum ada. Targetmu ${rupiah(u.targetInfaq)}.',
-      ),
-      Bagian('Nominal', IsianUang(_n, ubah: () => setState(() {}))),
-      Bagian(
-        'Untuk',
-        Pilihanku(
-          jenisInfaq,
-          (x) => x,
-          aktif: (x) => x == _jenis,
-          tap: (x) => setState(() => _jenis = x),
+            const SizedBox(height: 12),
+            Text(
+              u.infaqMingguIni
+                  ? 'Minggu ini sudah ada infaq.'
+                  : 'Minggu ini belum ada. Targetmu ${rupiah(u.targetInfaq)}.',
+              style: isi(15, tebal: 700),
+            ),
+          ],
         ),
       ),
-      Bagian('Diambil dari', PilihDompet(u, _dompet, (d) => setState(() => _dompet = d))),
-      TombolBesar('Catat ${rupiah(_n.nilai)}', tap: _n.nilai > 0 ? _catat : null),
-      const SizedBox(height: 18),
+      const SizedBox(height: 14),
+      Kotak(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Catat cepat', style: isi(17, tebal: 700)),
+            const SizedBox(height: 12),
+            Petak(4, [
+              for (final n in const [5000, 10000, 20000, 50000])
+                ('${n ~/ 1000} ribu', _n.nilai == n, () => setState(() => _n.nilai = n)),
+            ]),
+            const SizedBox(height: 6),
+            Petak(2, [
+              for (final x in jenisInfaq) (x, x == _jenis, () => setState(() => _jenis = x)),
+            ]),
+            if (_rinci) ...[
+              const SizedBox(height: 16),
+              Bagian('Nominal lain', IsianUang(_n, ubah: () => setState(() {}))),
+              Text('Diambil dari', style: isi(15, tebal: 700)),
+              const SizedBox(height: 8),
+              Petak(3, [
+                for (final d in u.dompet)
+                  (d.nama, d.id == _dompet, () => setState(() => _dompet = d.id)),
+              ]),
+            ] else
+              TextButton(
+                onPressed: () => setState(() => _rinci = true),
+                child: Text(
+                  'Nominal lain atau ganti dompet, sekarang '
+                  '${u.dompet.firstWhere((d) => d.id == _dompet).nama.toLowerCase()}',
+                  textAlign: TextAlign.center,
+                  style: isi(14, tebal: 600, warna: Warna.teksRedup),
+                ),
+              ),
+            const SizedBox(height: 8),
+            TombolBesar('Catat ${rupiah(_n.nilai)}', tap: _n.nilai > 0 ? _catat : null),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
       Kartu([
         BarisAtur(
           'Target tiap minggu',
@@ -591,6 +892,16 @@ class LayarTetap extends StatelessWidget {
         bawah: u.gaji > 0 && u.totalTetap > 0
             ? '${(u.totalTetap * 100 / u.gaji).round()}% dari gaji, disisihkan sejak gajian'
             : 'Disisihkan sejak gajian, jadi tidak ikut terbelanja',
+        isinya: u.tetap.isEmpty
+            ? null
+            : SizedBox(
+                height: 52,
+                child: CustomPaint(
+                  painter: _GarisBulan(u.hariIni.day, {
+                    for (final t in u.tetap) t.tanggal: u.lunas(t),
+                  }),
+                ),
+              ),
       ),
       const SizedBox(height: 14),
       if (u.tetap.isNotEmpty) ...[
@@ -603,8 +914,9 @@ class LayarTetap extends StatelessWidget {
               tap: () => _isi(context, t),
               kanan: u.jatuhTempo(t) == null
                   ? null
-                  : FilledButton(
-                      onPressed: u.lunas(t)
+                  : TombolKecil(
+                      u.lunas(t) ? 'Lunas' : 'Sudah bayar',
+                      u.lunas(t)
                           ? null
                           : () => bukaLembar<void>(
                               context,
@@ -616,12 +928,6 @@ class LayarTetap extends StatelessWidget {
                                 (d) => u.bayarTetap(t, d),
                               ),
                             ),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        backgroundColor: Warna.kuning,
-                        foregroundColor: Warna.teks,
-                      ),
-                      child: Text(u.lunas(t) ? 'Lunas' : 'Bayar', style: isi(14, tebal: 700)),
                     ),
             ),
         ]),
@@ -631,9 +937,97 @@ class LayarTetap extends StatelessWidget {
               : '${rupiah(belum)} belum dibayar dan sudah dipisahkan dari sisa aman.',
         ),
       ],
-      TombolBesar('Tambah pengeluaran tetap', tap: () => _isi(context)),
+      TombolBesar('Tambah pengeluaran tetap', tambah: true, tap: () => _isi(context)),
     ];
   });
+}
+
+/// Persentase tiap pos dalam satu batang.
+class PalangPos extends StatelessWidget {
+  const PalangPos(this.v, {super.key});
+  final List<int> v;
+
+  @override
+  Widget build(BuildContext context) {
+    final sisa = 100 - v.fold<int>(0, (a, b) => a + b);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        height: 18,
+        child: Row(
+          children: [
+            for (var i = 0; i < 4; i++)
+              if (v[i] > 0)
+                Expanded(
+                  flex: v[i],
+                  child: Container(margin: const EdgeInsets.only(right: 2), color: warnaPos[i]),
+                ),
+            if (sisa > 0)
+              Expanded(
+                flex: sisa,
+                child: Container(color: Warna.hijau),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tanggal bayar di garis sebulan. Yang belum lunas berupa lingkaran kosong.
+class _GarisBulan extends CustomPainter {
+  const _GarisBulan(this.kini, this.tanggal);
+  final int kini;
+  final Map<int, bool> tanggal;
+
+  @override
+  void paint(Canvas c, Size s) {
+    double x(int t) => 4 + (s.width - 8) * (t - 1) / 30;
+    const y = 12.0;
+    final garis = Paint()
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    c
+      ..drawLine(const Offset(2, y), Offset(s.width - 2, y), garis..color = Warna.hijau)
+      ..drawLine(const Offset(2, y), Offset(x(kini), y), garis..color = const Color(0xFF3A8A70));
+    var akhir = -99.0;
+    void tulis(String t, double di, {bool wajib = false}) {
+      final p = TextPainter(
+        text: TextSpan(
+          text: t,
+          style: isi(13, warna: KartuHijau.redup),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final kiri = (di - p.width / 2).clamp(0.0, s.width - p.width);
+      if (!wajib && kiri < akhir + 4) return;
+      p.paint(c, Offset(kiri, y + 18));
+      akhir = kiri + p.width;
+    }
+
+    final semua = {...tanggal.keys, kini}.toList()..sort();
+    for (final t in semua) {
+      final lunas = tanggal[t];
+      if (t == kini) {
+        c.drawLine(
+          Offset(x(t), y - 9),
+          Offset(x(t), y + 9),
+          Paint()
+            ..color = Colors.white
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      if (lunas != null) {
+        c.drawCircle(Offset(x(t), y), 8, Paint()..color = Warna.kuning);
+        if (!lunas) c.drawCircle(Offset(x(t), y), 4.5, Paint()..color = Warna.hijauTua);
+      }
+      tulis(t == kini ? 'Hari ini' : '$t', x(t));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GarisBulan l) => l.kini != kini || l.tanggal != tanggal;
 }
 
 /// Memilih dompet lalu menjalankan satu hal.
@@ -750,41 +1144,56 @@ class LayarTalangan extends StatelessWidget {
       KartuHijau(
         atas: 'Uangmu yang masih di teman',
         besar: rupiah(u.totalTalangan),
-        bawah: 'Saldo semua dompet ${rupiah(u.saldoTotal)}',
+        baris: [('Saldo semua dompet', rupiah(u.saldoTotal))],
       ),
       const SubJudul('Belum diganti'),
       if (belum.isEmpty)
         const Keterangan('Semua sudah diganti.')
       else
-        Kartu([
-          for (final t in belum)
-            BarisNilai(
-              t.nama,
-              rupiah(t.jumlah),
-              ket: [
-                if (t.untuk.isNotEmpty) t.untuk,
-                sebutHari(t.tanggal, u.hariIni).toLowerCase(),
-              ].join(', '),
-              kanan: FilledButton(
-                onPressed: () => bukaLembar<void>(
-                  context,
-                  '${t.nama} mengganti',
-                  _PilihLalu(
-                    p,
-                    'Uangnya masuk ke',
-                    'Terima ${rupiah(t.jumlah)}',
-                    (d) => u.terimaGanti(t, d),
+        for (final t in belum)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Kotak(
+              Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(t.nama, style: isi(17, tebal: 700))),
+                      Text(rupiah(t.jumlah), style: isi(17, tebal: 700)),
+                    ],
                   ),
-                ),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  backgroundColor: Warna.kuning,
-                  foregroundColor: Warna.teks,
-                ),
-                child: Text('Diganti', style: isi(14, tebal: 700)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [
+                            if (t.untuk.isNotEmpty) t.untuk,
+                            kecil(sebutHari(t.tanggal, u.hariIni)),
+                          ].join(', '),
+                          style: isi(15, warna: Warna.teksRedup),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      TombolKecil(
+                        'Sudah diganti',
+                        () => bukaLembar<void>(
+                          context,
+                          '${t.nama} mengganti',
+                          _PilihLalu(
+                            p,
+                            'Uangnya masuk ke',
+                            'Terima ${rupiah(t.jumlah)}',
+                            (d) => u.terimaGanti(t, d),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-        ]),
+          ),
       if (lunas.isNotEmpty) ...[
         const SubJudul('Sudah lunas'),
         Kartu([
@@ -792,7 +1201,7 @@ class LayarTalangan extends StatelessWidget {
             BarisNilai(
               t.nama,
               rupiah(t.jumlah),
-              ket: 'Diganti ${sebutHari(t.lunas!, u.hariIni).toLowerCase()}',
+              ket: 'Diganti ${kecil(sebutHari(t.lunas!, u.hariIni))}',
             ),
         ]),
       ],
@@ -801,6 +1210,8 @@ class LayarTalangan extends StatelessWidget {
       ),
       TombolBesar(
         'Catat talangan',
+        tambah: true,
+        utama: false,
         tap: () => bukaLembar<void>(context, 'Catat talangan', _IsiTalangan(p)),
       ),
     ];
@@ -859,6 +1270,13 @@ class LayarDompet extends StatelessWidget {
   const LayarDompet(this.p, {super.key});
   final Pengendali p;
 
+  String _terakhir(Uang u, Dompet d) {
+    final t = u.transaksi
+        .where((t) => t.jenis != Jenis.geser && (t.dompet == d.id || t.keDompet == d.id))
+        .firstOrNull;
+    return t == null ? 'Belum dipakai' : 'Terakhir dipakai ${kecil(sebutHari(t.pada, u.hariIni))}';
+  }
+
   @override
   Widget build(BuildContext context) => Halaman(p, 'Dompet', (context) {
     final u = p.uang;
@@ -869,30 +1287,35 @@ class LayarDompet extends StatelessWidget {
         for (final d in u.dompet)
           BarisMenu(
             d.nama,
-            'Ketuk untuk mencocokkan saldo',
+            _terakhir(u, d),
             () => bukaLembar<void>(context, d.nama, _IsiDompet(p, d)),
             kanan: rupiah(u.saldo(d)),
           ),
-        BarisNilai('Tabungan impian', rupiah(u.tabunganTotal), ket: 'Tidak dihitung di saldo'),
+      ]),
+      const Keterangan('Ketuk dompet untuk mencocokkan saldonya.'),
+      Kartu([
+        BarisMenu(
+          'Tabungan impian',
+          'Tidak dihitung di saldo',
+          () => buka(context, LayarTabungan(p)),
+          kanan: rupiah(u.tabunganTotal),
+        ),
       ]),
       const SizedBox(height: 14),
-      Row(
-        children: [
-          Expanded(
-            child: TombolBesar(
-              'Pindah uang',
-              tap: () => bukaLembar<void>(context, 'Pindah uang', _Pindah(p)),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TombolBesar(
-              'Tambah dompet',
-              utama: false,
-              tap: () => bukaLembar<void>(context, 'Tambah dompet', _IsiDompet(p, null)),
-            ),
-          ),
-        ],
+      TombolBesar(
+        'Pindah uang',
+        tap: () => bukaLembar<void>(
+          context,
+          'Pindah uang',
+          PindahUang(p, ke: (tabungan: false, id: dompetAwal(u, 'Tunai'))),
+        ),
+      ),
+      const SizedBox(height: 10),
+      TombolBesar(
+        'Tambah dompet',
+        utama: false,
+        tambah: true,
+        tap: () => bukaLembar<void>(context, 'Tambah dompet', _IsiDompet(p, null)),
       ),
     ];
   });
@@ -938,57 +1361,6 @@ class _IsiDompetState extends State<_IsiDompet> {
   );
 }
 
-class _Pindah extends StatefulWidget {
-  const _Pindah(this.p);
-  final Pengendali p;
-
-  @override
-  State<_Pindah> createState() => _PindahState();
-}
-
-class _PindahState extends State<_Pindah> {
-  final _n = Nominal();
-  late int _a = dompetAwal(widget.p.uang, 'Bank'), _b = dompetAwal(widget.p.uang, 'Tunai');
-
-  @override
-  void dispose() {
-    _n.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final u = widget.p.uang;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Bagian('Dari', PilihDompet(u, _a, (d) => setState(() => _a = d))),
-        Bagian('Ke', PilihDompet(u, _b, (d) => setState(() => _b = d))),
-        Bagian('Nominal', IsianUang(_n, ubah: () => setState(() {}))),
-        const Keterangan('Pindah dompet tidak dihitung sebagai pengeluaran.'),
-        TombolBesar(
-          'Pindahkan',
-          tap: _a == _b || _n.nilai == 0
-              ? null
-              : () async {
-                  await u.catat(
-                    Transaksi(
-                      pada: u.sekarang(),
-                      jenis: Jenis.pindah,
-                      jumlah: _n.nilai,
-                      kategori: 'Pindah uang',
-                      dompet: _a,
-                      keDompet: _b,
-                    ),
-                  );
-                  if (context.mounted) Navigator.pop(context);
-                },
-        ),
-      ],
-    );
-  }
-}
-
 class LayarBelanja extends StatelessWidget {
   const LayarBelanja(this.p, {super.key});
   final Pengendali p;
@@ -1016,31 +1388,27 @@ class LayarBelanja extends StatelessWidget {
       KartuHijau(
         atas: u.adaJatah ? 'Kalau semua dibeli, sisa aman mulai besok' : 'Rencana belanja',
         besar: rupiah(u.adaJatah ? u.jatahBesok(total) : total),
+        sorot: true,
         bawah: u.adaJatah ? 'per hari, dari sebelumnya ${rupiah(u.jatahBesok(0))}' : null,
       ),
-      SubJudul('Rencana belanja, ${rupiah(total)}'),
+      SubJudul('Rencana belanja', ket: rupiah(total)),
       if (u.rencana.isEmpty)
         const Keterangan('Tulis dulu yang mau dibeli, supaya kelihatan pengaruhnya.')
       else
         Kartu([
           for (final b in u.rencana)
-            Row(
-              children: [
-                Expanded(
-                  child: BarisCentang(
-                    b.nama,
-                    b.jadi,
-                    () => u.ubahBelanja(b.id, {'jadi': b.jadi ? 0 : 1}),
-                    ket: b.jadi ? 'Jadi dibeli' : 'Tidak dulu',
-                    kanan: rupiah(b.perkiraan),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Hapus ${b.nama}',
-                  onPressed: () => hapus(b),
-                  icon: const Icon(Icons.close, size: 20, color: Warna.teksRedup),
-                ),
-              ],
+            BarisCentang(
+              b.nama,
+              b.jadi,
+              () => u.ubahBelanja(b.id, {'jadi': b.jadi ? 0 : 1}),
+              ket: b.jadi ? 'Jadi dibeli' : 'Tidak dulu',
+              kanan: rupiah(b.perkiraan),
+              kotak: true,
+              ujung: IconButton(
+                tooltip: 'Hapus ${b.nama}',
+                onPressed: () => hapus(b),
+                icon: const Ikon(Bentuk.silang, size: 16, color: Warna.teksRedup),
+              ),
             ),
         ]),
       if (u.ditunda.isNotEmpty) ...[
@@ -1054,6 +1422,7 @@ class LayarBelanja extends StatelessWidget {
       const SizedBox(height: 14),
       TombolBesar(
         'Tambah barang',
+        tambah: true,
         utama: u.rencana.isEmpty,
         tap: () => bukaLembar<void>(context, 'Mau beli apa?', _IsiBarang(p)),
       ),
@@ -1204,12 +1573,14 @@ class _DiToko extends StatelessWidget {
       const SizedBox(height: 14),
       Kartu([
         for (final b in d)
-          BarisCentang(
+          BarisNilai(
             b.nama,
-            b.harga != null,
-            () => bukaLembar<void>(context, b.nama, _Harga(p, b)),
+            b.harga == null ? '' : rupiah(b.harga!),
             ket: 'Perkiraan ${rupiah(b.perkiraan)}',
-            kanan: b.harga == null ? 'Isi harga' : rupiah(b.harga!),
+            tap: () => bukaLembar<void>(context, b.nama, _Harga(p, b)),
+            kanan: b.harga != null
+                ? null
+                : TombolKecil('Isi harga', () => bukaLembar<void>(context, b.nama, _Harga(p, b))),
           ),
       ]),
       const SizedBox(height: 14),
@@ -1277,32 +1648,49 @@ class LayarZakat extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Halaman(p, 'Zakat', (context) {
     final u = p.uang;
-    final tahun = u.transaksi
-        .where((t) => t.jenis == Jenis.zakat && t.pada.year == u.hariIni.year)
-        .toList();
+    final semua = u.transaksi.where((t) => t.jenis == Jenis.zakat).toList();
+    final tahun = semua.where((t) => t.pada.year == u.hariIni.year).toList();
+    void catat([String? jenis]) =>
+        bukaLembar<void>(context, jenis ?? 'Catat zakat', _IsiZakat(p, jenis));
     return [
       KartuHijau(
+        muda: true,
         atas: 'Dicatat tahun ini',
         besar: rupiah(tahun.fold<int>(0, (a, t) => a + t.jumlah)),
         bawah: 'Terpisah dari jatah sedekah',
       ),
-      const SizedBox(height: 14),
-      if (tahun.isEmpty)
-        const Keterangan('Belum ada catatan zakat.')
-      else
+      const SubJudul('Jenis zakat'),
+      Kartu([
+        for (final j in _jenisZakat)
+          () {
+            final d = tahun.where((t) => t.kategori == j).toList();
+            return BarisMenu(
+              j,
+              d.isEmpty ? 'Belum ada catatan' : 'Dibayar ${tanggalPendek(d.first.pada)}',
+              () => catat(j),
+              kanan: d.isEmpty ? '' : rupiah(d.fold(0, (a, t) => a + t.jumlah)),
+            );
+          }(),
+      ]),
+      if (tahun.isNotEmpty) ...[
+        const SubJudul('Catatan tahun ini'),
         Kartu([for (final t in tahun) barisTransaksi(context, p, t)]),
+      ],
       const Keterangan(
         'Aplikasi hanya mencatat. Untuk wajib atau tidaknya dan besarnya, ikuti hitungan '
         'lembaga zakat yang kamu pakai.',
       ),
-      TombolBesar('Catat zakat', tap: () => bukaLembar<void>(context, 'Catat zakat', _IsiZakat(p))),
+      TombolBesar('Catat zakat', tambah: true, tap: catat),
     ];
   });
 }
 
+const _jenisZakat = ['Zakat fitrah', 'Zakat penghasilan', 'Zakat maal'];
+
 class _IsiZakat extends StatefulWidget {
-  const _IsiZakat(this.p);
+  const _IsiZakat(this.p, this.jenis);
   final Pengendali p;
+  final String? jenis;
 
   @override
   State<_IsiZakat> createState() => _IsiZakatState();
@@ -1310,7 +1698,7 @@ class _IsiZakat extends StatefulWidget {
 
 class _IsiZakatState extends State<_IsiZakat> {
   final _n = Nominal();
-  String _j = 'Zakat fitrah';
+  late String _j = widget.jenis ?? _jenisZakat.first;
   late int _d = dompetAwal(widget.p.uang, 'Bank');
 
   @override
@@ -1325,12 +1713,7 @@ class _IsiZakatState extends State<_IsiZakat> {
     children: [
       Bagian(
         'Jenis',
-        Pilihanku(
-          const ['Zakat fitrah', 'Zakat penghasilan', 'Zakat maal'],
-          (x) => x,
-          aktif: (x) => x == _j,
-          tap: (x) => setState(() => _j = x),
-        ),
+        Pilihanku(_jenisZakat, (x) => x, aktif: (x) => x == _j, tap: (x) => setState(() => _j = x)),
       ),
       Bagian('Nominal', IsianUang(_n, ubah: () => setState(() {}))),
       Bagian('Dibayar dari', PilihDompet(widget.p.uang, _d, (d) => setState(() => _d = d))),
