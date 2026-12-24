@@ -300,9 +300,7 @@ class _SematkanState extends State<_Sematkan> {
             _cara,
             sampai: n == null ? null : kunciTanggal(tambahHari(widget.p.hariIni, n)),
           );
-          if (!context.mounted) return;
-          pesan(context, 'Sudah tampil di Hari ini');
-          Navigator.pop(context);
+          if (context.mounted) Navigator.pop(context);
         },
       ),
     ],

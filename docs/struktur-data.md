@@ -1,7 +1,7 @@
 # Struktur data
 
 Semua data ada di satu berkas SQLite di HP (`sobat_setapak.db`). Tanggal disimpan sebagai
-teks `YYYY-MM-DD` menurut jam HP. Uang nanti disimpan sebagai bilangan bulat rupiah.
+teks `YYYY-MM-DD` menurut jam HP. Uang disimpan sebagai bilangan bulat rupiah.
 
 ## Sudah dibuat (versi 1)
 
@@ -15,20 +15,26 @@ teks `YYYY-MM-DD` menurut jam HP. Uang nanti disimpan sebagai bilangan bulat rup
 
 Sholat yang belum dicatat tidak punya baris, jadi "belum" tidak pernah tersimpan sebagai status.
 
-## Rencana
+## Versi 2
 
 | Tabel | Isi | Terhubung ke |
 |---|---|---|
-| `pos` | Kebutuhan, Keinginan, Tabungan, Sedekah, dan persennya | |
-| `dompet` | Tunai, bank, e-wallet | |
-| `transaksi` | Masuk, keluar, uang kembali, setor tabungan | `pos`, `dompet`, `impian`, `talangan` |
-| `pengeluaran_tetap` | Nama, nominal, tanggal jatuh tempo | `pos` |
-| `talangan` | Nama teman, nominal, lunas atau belum | `transaksi` |
-| `impian` | Nama, alasan, target biaya, target tanggal | |
-| `tahapan` | Langkah tiap impian | `impian` |
-| `kebiasaan` | Nama, ukuran, hari, patokan waktu | `impian` (boleh kosong) |
+| `kebiasaan` | Nama, ukuran, hari, patokan waktu, dan tanda jadwal belajar | `impian` (boleh kosong) |
 | `kebiasaan_catatan` | Hasil per tanggal | `kebiasaan` |
+| `rawatib` | Rawatib yang dikerjakan per tanggal | |
+| `qadha` | Jumlah sholat yang belum diganti tiap waktu | |
+| `impian`, `tahapan` | Impian, alasan, biaya, target, dan langkahnya | |
+| `kegiatan` | Kegiatan sekali di satu tanggal | |
+| `dompet` | Tunai, bank, e-wallet | |
+| `transaksi` | Masuk, keluar, talangan, uang kembali, setor tabungan, zakat | `dompet`, `impian`, `tetap`, `talangan` |
+| `tetap` | Pengeluaran tetap tiap bulan | |
+| `talangan` | Nama teman, nominal, tanggal lunas | |
+| `belanja` | Anggaran sebelum belanja | |
+| `gerakan`, `latihan`, `libur`, `berat` | Workout dan perkembangannya | |
+| `curah` | Tulisan dan suasana hati per tanggal, serta cara dan batas sematnya | |
+| `fokus` | Fokus tiap bulan | |
 
 - Saldo, sisa aman hari ini, dan kemajuan tabungan dihitung dari `transaksi`, tidak disimpan terpisah.
 - Uang kembali dari teman menambah saldo, tapi bukan pemasukan baru dan tidak dibagi ke pos.
+- Pembagian gaji, bagian halaman utama yang dimatikan, dan PIN ada di `pengaturan`.
 - Tiap perubahan tabel menaikkan versi database dengan langkah pindah data, supaya catatan lama tetap ada.

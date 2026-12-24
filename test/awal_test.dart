@@ -1,0 +1,116 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sobat_setapak/data/diri.dart';
+import 'package:sobat_setapak/layar/pembuka.dart';
+import 'package:sobat_setapak/tema.dart';
+
+import 'pembantu.dart';
+
+void main() {
+  testWidgets('awal masuk sampai halaman utama', (t) async {
+    final p = await mulai(t, awal: true);
+    expect(find.text('by hanifauliya'), findsOneWidget);
+    await cocok('awal0');
+    await ketuk(t, find.text('Mulai satu langkah'));
+    await t.enterText(find.byType(TextField), 'Hanif');
+    await t.pump();
+    await cocok('awal1');
+    await ketuk(t, find.text('Lanjut'));
+    await ketuk(t, find.text('Umrah'));
+    await cocok('awal2');
+    await ketuk(t, find.text('Lanjut'));
+    await ketuk(t, find.text('Belum dipilih'));
+    await ketuk(t, find.text('Makassar'));
+    await cocok('awal3');
+    await ketuk(t, find.text('Lanjut'));
+    await t.enterText(find.byType(TextField), '3000000');
+    await t.pump();
+    await ketuk(t, find.text('Internet'));
+    await t.enterText(find.byType(TextField).last, '250000');
+    await cocok('awal4');
+    await ketuk(t, find.text('Lanjut'));
+    await ketuk(t, find.text('Push-up'));
+    await cocok('awal5');
+    await ketuk(t, find.text('Lanjut'));
+    await cocok('awal6');
+    await ketuk(t, find.text('Mulai melangkah'));
+    expect(find.text('Halo, Hanif'), findsOneWidget);
+    expect(p.diri.utama!.nama, 'Umrah');
+    expect(p.uang.gaji, 3000000);
+    expect(p.uang.tetap.single.jumlah, 250000);
+    expect(p.diri.gerakanAktif.single.nama, 'Push-up');
+    expect(p.lokasi!.nama, 'Makassar');
+  });
+
+  testWidgets('layar muat, lalu pesan kalau datanya gagal dibuka', (t) async {
+    await mulai(t);
+    var coba = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: tema(),
+        home: LayarMuat(() async {
+          if (coba++ > 0) throw StateError('rusak');
+          throw StateError('rusak');
+        }),
+      ),
+    );
+    await t.pump();
+    expect(find.text('Coba lagi'), findsOneWidget);
+    await cocok('muat_gagal');
+    await t.pumpWidget(
+      MaterialApp(
+        theme: tema(),
+        home: LayarMuat(key: const ValueKey(1), () => Future.any([])),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 700));
+    expect(find.text('by hanifauliya'), findsOneWidget);
+    await cocok('muat');
+  });
+
+  testWidgets('tulis, buka, sematkan, lalu lepas catatan', (t) async {
+    final p = await mulai(t);
+    await t.runAsync(() => p.simpanNama('Hanif'));
+    await t.pump();
+    await ketuk(t, find.text('Tulis').first);
+    await t.enterText(find.byType(TextField), 'Capek juga. Besok satu-satu saja.');
+    await ketuk(t, find.text('Selesai'));
+    expect(find.text('Sudah dikeluarkan'), findsOneWidget);
+    await cocok('curah_selesai');
+    await ketuk(t, find.text('Sematkan di Hari ini'));
+    await ketuk(t, find.text('Seluruh catatan'));
+    await ketuk(t, find.text('Seminggu'));
+    await cocok('sematkan');
+    await ketuk(t, find.text('Sematkan'));
+    expect(p.diri.disematkan.single.semat, Semat.semua);
+    expect(p.diri.disematkan.single.sampai, '2026-12-30');
+    expect(find.text('Capek juga.'), findsOneWidget);
+    expect(find.text('Besok satu-satu saja.'), findsOneWidget);
+    await ketuk(t, find.text('Capek juga.'));
+    await ketuk(t, find.text('Lepas dari Hari ini'));
+    expect(p.diri.disematkan, isEmpty);
+    await ketuk(t, find.text('Hapus'));
+    await ketuk(t, find.text('Hapus').last);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await t.pump();
+    expect(p.diri.curah, isEmpty);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('tambah jadwal belajar dan matikan satu bagian', (t) async {
+    final p = await mulai(t);
+    await ketuk(t, find.text('Tambah').last);
+    await t.enterText(find.byType(TextField), 'Latihan listening');
+    await t.pump();
+    await ketuk(t, find.text('15 menit'));
+    await cocok('tambah_belajar');
+    await ketuk(t, find.text('Simpan jadwal'));
+    expect(p.kebiasaan.single.belajar, isTrue);
+    expect(find.text('Hari ini, habis isya'), findsOneWidget);
+    await ketuk(t, find.text('Atur isi halaman ini'));
+    await cocok('atur_beranda');
+    await ketuk(t, find.byType(Switch).at(1));
+    await ketuk(t, find.text('Selesai').last);
+    expect(find.text('Uang hari ini'), findsNothing);
+  });
+}

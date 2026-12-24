@@ -141,6 +141,8 @@ class Isian extends StatelessWidget {
         counterText: '',
         filled: true,
         fillColor: Colors.white,
+        // Supaya awalannya tetap terlihat sebelum diisi.
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         prefixText: awalan,
         prefixStyle: isi(18, tebal: 600),
         hintText: petunjuk,

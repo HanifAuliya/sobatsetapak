@@ -257,13 +257,16 @@ class BarisCentang extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(nama, style: isi(16, tebal: 700)),
-                  if (ket.isNotEmpty) Text(ket, style: isi(14, warna: Warna.teksRedup)),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(nama, style: isi(16, tebal: 700)),
+                    if (ket.isNotEmpty) Text(ket, style: isi(14, warna: Warna.teksRedup)),
+                  ],
+                ),
               ),
             ),
             if (kanan != null) Text(kanan!, style: isi(16, tebal: 700)),
@@ -286,13 +289,16 @@ class BarisAtur extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(nama, style: isi(16, tebal: 700)),
-              if (ket.isNotEmpty) Text(ket, style: isi(14, warna: Warna.teksRedup)),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(nama, style: isi(16, tebal: 700)),
+                if (ket.isNotEmpty) Text(ket, style: isi(14, warna: Warna.teksRedup)),
+              ],
+            ),
           ),
         ),
         _tombol('Kurangi $nama', Icons.remove, kurang),

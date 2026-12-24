@@ -223,7 +223,7 @@ const _warnaArah = {
 const _namaArah = {
   Arah.membaik: 'Membaik',
   Arah.tetap: 'Tetap',
-  Arah.menurun: 'Menurun',
+  Arah.menurun: 'Perlu dijaga',
   Arah.belum: 'Baru',
 };
 
@@ -326,7 +326,7 @@ class _LayarEvaluasiState extends State<LayarEvaluasi> {
             children: [
               for (final (j, t) in [
                 ('Yang membaik', membaik.join(', ')),
-                ('Yang menurun', menurun.join(', ')),
+                ('Yang perlu dijaga', menurun.join(', ')),
                 ('Polanya', lihat.join(' ')),
               ])
                 if (t.isNotEmpty)

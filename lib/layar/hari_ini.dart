@@ -153,7 +153,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
             if (nyala(BagianUtama.uang)) ..._uang(),
             if (nyala(BagianUtama.jadwal)) ...[
               _Judul('Jadwalmu', [
-                ('Minggu ini', false, () => buka(context, LayarMinggu(p))),
+                ('Seminggu', false, () => buka(context, LayarMinggu(p))),
                 (
                   'Tambah',
                   true,
@@ -236,7 +236,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
                   'Sudah keluar',
                   rupiah(jumlah),
                   isi(18, tebal: 700),
-                  u.adaJatah ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                  CrossAxisAlignment.start,
                 ),
               ],
             ),
@@ -649,7 +649,7 @@ class _Bukit extends CustomPainter {
     // Tapak mengecil kalau kegiatannya banyak, supaya tidak bertumpuk.
     final skala = min(1.0, 9 / total);
     for (var i = 0; i < total; i++) {
-      final t = m.getTangentForOffset(24 + (m.length - 54) * i / max(1, total - 1))!;
+      final t = m.getTangentForOffset(34 + (m.length - 64) * i / max(1, total - 1))!;
       _gambarTapak(
         c,
         t.position,

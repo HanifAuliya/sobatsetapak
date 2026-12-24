@@ -51,6 +51,7 @@ void main() {
       db = await BasisData.buka(pabrik: databaseFactoryFfiNoIsolate, lokasi: inMemoryDatabasePath);
       p = Pengendali(db, AlarmAndroid(), jamSekarang: () => kini);
       await p.muat();
+      await p.simpanPengaturan('awal_selesai', '1');
     });
     addTearDown(() => t.runAsync(db.tutup));
     await t.pumpWidget(Aplikasi(p));
@@ -119,23 +120,32 @@ void main() {
     await siapkan(t);
     await t.runAsync(() => p.simpanLokasi(const Lokasi('Makassar', -5.1477, 119.4327)));
     await t.pump();
-    await ketuk(t, find.text('Tambah'));
+    await ketuk(t, find.text('Tambah').first);
+    await ketuk(t, find.text('Kebiasaan lain'));
     await t.enterText(find.byType(TextField).first, 'Belajar');
     await ketuk(t, find.text('Durasi'));
     await expectLater(find.byType(Aplikasi), matchesGoldenFile('gambar/form.png'));
     await t.enterText(find.byType(TextField).last, 'Baca 1 halaman');
     await ketuk(t, find.text('Simpan kebiasaan'));
     expect(p.kebiasaan.single.judul, 'Belajar 30 menit');
-    expect(terpasang.where((x) => x['jenis'] == 'kebiasaan'), hasLength(60));
+    expect(
+      terpasang.where((x) => x['waktu'] >= 100 && x['waktu'] < 50000 && x['jenis'] == 'kebiasaan'),
+      hasLength(60),
+    );
 
-    expect(find.text('0 dari 6 tapak'), findsOneWidget);
+    await t.drag(find.byType(ListView).first, const Offset(0, 1500));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('0 dari 7 tapak'), findsOneWidget);
     await ketuk(t, find.text('Selesai'));
     await ketuk(t, find.text('Penuh, 30 menit'));
     expect(p.hasil.values.single.nilai, 30);
-    expect(terpasang.where((x) => x['jenis'] == 'kebiasaan'), hasLength(59));
-    await t.drag(find.byType(ListView).first, const Offset(0, 900));
+    expect(
+      terpasang.where((x) => x['waktu'] >= 100 && x['waktu'] < 50000 && x['jenis'] == 'kebiasaan'),
+      hasLength(59),
+    );
+    await t.drag(find.byType(ListView).first, const Offset(0, 1500));
     await t.pump(const Duration(seconds: 1));
-    expect(find.text('1 dari 6 tapak'), findsOneWidget);
+    expect(find.text('1 dari 7 tapak'), findsOneWidget);
     await expectLater(find.byType(Aplikasi), matchesGoldenFile('gambar/hari_ini.png'));
 
     await ketuk(t, find.text('Belajar 30 menit'));

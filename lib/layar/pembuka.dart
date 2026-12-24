@@ -161,11 +161,18 @@ class _LayarMuatState extends State<LayarMuat> with SingleTickerProviderStateMix
             ),
           ]
         : [
-            Text(
-              'Datanya belum bisa dibuka. Catatanmu tidak dihapus.\n$_gagal',
-              maxLines: 5,
-              overflow: TextOverflow.ellipsis,
-              style: isi(15, warna: Colors.white),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Text(
+                'Datanya belum bisa dibuka. Catatanmu tidak dihapus.\n$_gagal',
+                maxLines: 5,
+                overflow: TextOverflow.ellipsis,
+                style: isi(15, warna: Warna.teks),
+              ),
             ),
             const SizedBox(height: 12),
             TombolBesar(
