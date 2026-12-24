@@ -97,3 +97,48 @@ class Pilihan extends StatelessWidget {
     ),
   );
 }
+
+class Isian extends StatelessWidget {
+  const Isian(
+    this.kendali, {
+    super.key,
+    this.petunjuk = '',
+    this.fokus = false,
+    this.angka = false,
+    this.selesai,
+    this.ubah,
+  });
+  final TextEditingController kendali;
+  final String petunjuk;
+  final bool fokus, angka;
+  final VoidCallback? selesai;
+  final ValueChanged<String>? ubah;
+
+  @override
+  Widget build(BuildContext context) {
+    OutlineInputBorder tepi(Color w) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: w, width: 2),
+    );
+    return TextField(
+      controller: kendali,
+      autofocus: fokus,
+      maxLength: angka ? 5 : 40,
+      keyboardType: angka ? TextInputType.number : null,
+      textCapitalization: TextCapitalization.sentences,
+      onSubmitted: (_) => selesai?.call(),
+      onChanged: ubah,
+      style: isi(18, tebal: 600),
+      decoration: InputDecoration(
+        counterText: '',
+        filled: true,
+        fillColor: Colors.white,
+        hintText: petunjuk,
+        hintStyle: isi(18, warna: Warna.teksRedup),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        enabledBorder: tepi(const Color(0xFFC3D3C9)),
+        focusedBorder: tepi(const Color(0xFF3A8A70)),
+      ),
+    );
+  }
+}

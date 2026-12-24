@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/basis_data.dart';
 import '../data/jadwal.dart';
+import '../data/kebiasaan.dart';
 import '../pengendali.dart';
 import '../tema.dart';
 import 'atur_alarm.dart';
@@ -11,8 +12,7 @@ import 'izin.dart';
 import 'lembar.dart';
 import 'lokasi.dart';
 
-const _namaHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-const _warnaStatus = {
+const warnaStatus = {
   Status.awal: Warna.kuning,
   Status.dalam: Warna.hijauMuda,
   Status.qadha: Warna.oranye,
@@ -26,7 +26,7 @@ class LayarSholat extends StatefulWidget {
   State<LayarSholat> createState() => _LayarSholatState();
 }
 
-class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
+class _LayarSholatState extends State<LayarSholat> {
   Waktu? _buka;
   Timer? _detak;
 
@@ -35,7 +35,6 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _detak = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) setState(() {});
     });
@@ -44,14 +43,7 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
   @override
   void dispose() {
     _detak?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
-  }
-
-  // Izin dan catatan dari tombol alarm bisa berubah selagi aplikasi di belakang.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) p.muat();
   }
 
   void _atur([Waktu w = Waktu.subuh]) =>
@@ -60,43 +52,41 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
   void _izin() => bukaLembar<void>(context, 'Izin alarm', LembarIzin(p));
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: p,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text('Sholat', style: judul(28))),
-                TextButton(
-                  onPressed: _atur,
-                  child: Text('Atur alarm', style: isi(15, tebal: 700)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (p.lokasi == null)
-              _Sambutan(_lokasi)
-            else ...[
-              if (p.izin?.lengkap == false) ...[_PeringatanIzin(_izin), const SizedBox(height: 12)],
-              _Berikutnya(p),
-              const SizedBox(height: 18),
-              Text('Sholat wajib', style: isi(17, tebal: 700)),
-              const SizedBox(height: 10),
-              _minggu(),
-              const SizedBox(height: 10),
-              _wajib(),
-              const SizedBox(height: 18),
-              Text('Sholat sunnah', style: isi(17, tebal: 700)),
-              const SizedBox(height: 10),
-              _sunnah(),
-              const SizedBox(height: 18),
-              _menu(),
+  Widget build(BuildContext context) => SafeArea(
+    child: ListenableBuilder(
+      listenable: p,
+      builder: (context, _) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Sholat', style: judul(28))),
+              TextButton(
+                onPressed: _atur,
+                child: Text('Atur alarm', style: isi(15, tebal: 700)),
+              ),
             ],
+          ),
+          const SizedBox(height: 10),
+          if (p.lokasi == null)
+            Sambutan(_lokasi)
+          else ...[
+            if (p.izin?.lengkap == false) ...[PeringatanIzin(_izin), const SizedBox(height: 12)],
+            _Berikutnya(p),
+            const SizedBox(height: 18),
+            Text('Sholat wajib', style: isi(17, tebal: 700)),
+            const SizedBox(height: 10),
+            _minggu(),
+            const SizedBox(height: 10),
+            _wajib(),
+            const SizedBox(height: 18),
+            Text('Sholat sunnah', style: isi(17, tebal: 700)),
+            const SizedBox(height: 10),
+            _sunnah(),
+            const SizedBox(height: 18),
+            _menu(),
           ],
-        ),
+        ],
       ),
     ),
   );
@@ -130,7 +120,7 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
             child: Column(
               children: [
                 Text(
-                  _namaHari[h.weekday - 1],
+                  namaHariPendek[h.weekday - 1],
                   style: isi(13, tebal: 600, warna: aktif ? Colors.white : Warna.teks),
                 ),
                 Text(
@@ -149,7 +139,7 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color:
-                              _warnaStatus[p.catatan['$tgl/${w.index}']] ??
+                              warnaStatus[p.catatan['$tgl/${w.index}']] ??
                               (aktif ? const Color(0xFF3A8A70) : Warna.garis),
                         ),
                       ),
@@ -166,7 +156,7 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
   Widget _wajib() {
     final j = p.jadwal(p.dipilih)!;
     final tgl = kunciTanggal(p.dipilih);
-    return _Kartu([
+    return Kartu([
       for (final w in Waktu.values) _barisWajib(w, j.masuk[w]!, p.catatan['$tgl/${w.index}']),
     ]);
   }
@@ -212,7 +202,7 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
                   onPressed: nanti ? null : () => setState(() => _buka = _buka == w ? null : w),
                   style: FilledButton.styleFrom(
                     padding: EdgeInsets.zero,
-                    backgroundColor: _warnaStatus[s] ?? Warna.hijauTua,
+                    backgroundColor: warnaStatus[s] ?? Warna.hijauTua,
                     foregroundColor: s == null ? Colors.white : Warna.teks,
                     disabledBackgroundColor: Warna.dasar,
                     disabledForegroundColor: Warna.teksRedup,
@@ -224,32 +214,10 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
           ),
         ),
         if (_buka == w && !nanti)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Row(
-              children: [
-                for (final o in Status.values) ...[
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        setState(() => _buka = null);
-                        p.catat(w, s == o ? null : o);
-                      },
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        backgroundColor: s == o ? _warnaStatus[o] : Warna.dasar,
-                        foregroundColor: Warna.teks,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      ),
-                      child: Text(o.nama, textAlign: TextAlign.center, style: isi(14, tebal: 700)),
-                    ),
-                  ),
-                  if (o != Status.qadha) const SizedBox(width: 6),
-                ],
-              ],
-            ),
-          ),
+          PilihStatus(s, (o) {
+            setState(() => _buka = null);
+            p.catat(w, o);
+          }),
       ],
     );
   }
@@ -293,16 +261,23 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
     ],
   );
 
-  Widget _menu() => _Kartu([
-    _barisMenu('Lokasi', p.lokasi!.nama, _lokasi),
-    _barisMenu(
+  Widget _menu() => Kartu([
+    BarisMenu('Lokasi', p.lokasi!.nama, _lokasi),
+    BarisMenu(
       'Izin alarm',
       p.izin?.lengkap == true ? 'Semua izin utama sudah aktif' : 'Ada yang belum aktif',
       _izin,
     ),
   ]);
+}
 
-  Widget _barisMenu(String nama, String ket, VoidCallback tap) => InkWell(
+class BarisMenu extends StatelessWidget {
+  const BarisMenu(this.nama, this.ket, this.tap, {super.key, this.kanan = ''});
+  final String nama, ket, kanan;
+  final VoidCallback tap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
     onTap: tap,
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 68),
@@ -318,6 +293,7 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
               ],
             ),
           ),
+          if (kanan.isNotEmpty) Text(kanan, style: isi(16, tebal: 700)),
           const Icon(Icons.chevron_right, color: Warna.teksRedup),
         ],
       ),
@@ -325,8 +301,52 @@ class _LayarSholatState extends State<LayarSholat> with WidgetsBindingObserver {
   );
 }
 
-class _Kartu extends StatelessWidget {
-  const _Kartu(this.baris);
+class PilihStatus extends StatelessWidget {
+  const PilihStatus(this.kini, this.pilih, {super.key});
+  final Status? kini;
+
+  /// Null berarti pilihannya dibatalkan.
+  final ValueChanged<Status?> pilih;
+
+  @override
+  Widget build(BuildContext context) => TigaPilihan([
+    for (final o in Status.values)
+      (o.nama, kini == o ? warnaStatus[o]! : Warna.dasar, () => pilih(kini == o ? null : o)),
+  ]);
+}
+
+class TigaPilihan extends StatelessWidget {
+  const TigaPilihan(this.isinya, {super.key});
+  final List<(String, Color, VoidCallback)> isinya;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(
+      children: [
+        for (final (i, (nama, warna, tap)) in isinya.indexed) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: FilledButton(
+              onPressed: tap,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                backgroundColor: warna,
+                foregroundColor: Warna.teks,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              child: Text(nama, textAlign: TextAlign.center, style: isi(14, tebal: 700)),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+class Kartu extends StatelessWidget {
+  const Kartu(this.baris, {super.key});
   final List<Widget> baris;
 
   @override
@@ -348,8 +368,8 @@ class _Kartu extends StatelessWidget {
   );
 }
 
-class _Sambutan extends StatelessWidget {
-  const _Sambutan(this.tap);
+class Sambutan extends StatelessWidget {
+  const Sambutan(this.tap, {super.key});
   final VoidCallback tap;
 
   @override
@@ -372,8 +392,8 @@ class _Sambutan extends StatelessWidget {
   );
 }
 
-class _PeringatanIzin extends StatelessWidget {
-  const _PeringatanIzin(this.tap);
+class PeringatanIzin extends StatelessWidget {
+  const PeringatanIzin(this.tap, {super.key});
   final VoidCallback tap;
 
   @override

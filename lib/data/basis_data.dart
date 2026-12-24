@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'jadwal.dart';
+import 'kebiasaan.dart';
 
 enum Status {
   awal('Awal waktu'),
@@ -29,12 +30,47 @@ class BasisData {
     return BasisData(
       await f.openDatabase(
         jalur,
-        options: OpenDatabaseOptions(version: 1, onCreate: (db, _) => _buat(db)),
+        options: OpenDatabaseOptions(
+          version: 2,
+          onCreate: (db, versi) => _naik(db, 0, versi),
+          onUpgrade: _naik,
+        ),
       ),
     );
   }
 
-  static Future<void> _buat(Database db) async {
+  /// Langkah yang sudah pernah dirilis jangan diubah, tambahkan langkah baru saja.
+  static Future<void> _naik(Database db, int dari, int ke) async {
+    if (dari < 1) await _versi1(db);
+    if (dari < 2) await _versi2(db);
+  }
+
+  static Future<void> _versi2(Database db) async {
+    await db.execute('''
+      CREATE TABLE kebiasaan (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nama TEXT NOT NULL,
+        ukuran TEXT NOT NULL CHECK (ukuran IN ('centang','durasi','jumlah')),
+        target INTEGER NOT NULL,
+        satuan TEXT NOT NULL,
+        hari INTEGER NOT NULL,
+        habis INTEGER NOT NULL,
+        menit INTEGER,
+        ringan TEXT NOT NULL,
+        ingatkan INTEGER NOT NULL,
+        aktif INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE kebiasaan_catatan (
+        tanggal TEXT NOT NULL,
+        kebiasaan_id INTEGER NOT NULL REFERENCES kebiasaan(id),
+        nilai INTEGER NOT NULL,
+        ringan INTEGER NOT NULL,
+        PRIMARY KEY (tanggal, kebiasaan_id)
+      )''');
+  }
+
+  static Future<void> _versi1(Database db) async {
     await db.execute('CREATE TABLE pengaturan (kunci TEXT PRIMARY KEY, isi TEXT NOT NULL)');
     await db.execute('''
       CREATE TABLE sholat_wajib (
@@ -70,6 +106,65 @@ class BasisData {
   }
 
   Future<void> tutup() => _db.close();
+
+  Future<String?> nama() async {
+    final b = await _db.query('pengaturan', where: "kunci = 'nama'");
+    return b.isEmpty ? null : b.first['isi']! as String;
+  }
+
+  Future<void> simpanNama(String n) => _db.insert('pengaturan', {
+    'kunci': 'nama',
+    'isi': n,
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<List<Kebiasaan>> kebiasaan() async => [
+    for (final b in await _db.query('kebiasaan', orderBy: 'id')) Kebiasaan.dari(b),
+  ];
+
+  Future<void> simpanKebiasaan(Kebiasaan k) async {
+    if (k.id == null) {
+      await _db.insert('kebiasaan', k.baris());
+    } else {
+      await _db.update('kebiasaan', k.baris(), where: 'id = ?', whereArgs: [k.id]);
+    }
+  }
+
+  /// Kunci hasil: tanggal.
+  Future<Map<String, Hasil>> hasilKebiasaan(int id, DateTime dari, DateTime sampai) async => {
+    for (final b in await _db.query(
+      'kebiasaan_catatan',
+      where: 'kebiasaan_id = ? AND tanggal BETWEEN ? AND ?',
+      whereArgs: [id, kunciTanggal(dari), kunciTanggal(sampai)],
+    ))
+      b['tanggal']! as String: Hasil(b['nilai']! as int, ringan: b['ringan'] == 1),
+  };
+
+  /// Kunci hasil: id kebiasaan.
+  Future<Map<int, Hasil>> hasilHari(String tanggal) async => {
+    for (final b in await _db.query(
+      'kebiasaan_catatan',
+      where: 'tanggal = ?',
+      whereArgs: [tanggal],
+    ))
+      b['kebiasaan_id']! as int: Hasil(b['nilai']! as int, ringan: b['ringan'] == 1),
+  };
+
+  Future<void> catatKebiasaan(String tanggal, int id, Hasil? h) async {
+    if (h == null) {
+      await _db.delete(
+        'kebiasaan_catatan',
+        where: 'tanggal = ? AND kebiasaan_id = ?',
+        whereArgs: [tanggal, id],
+      );
+      return;
+    }
+    await _db.insert('kebiasaan_catatan', {
+      'tanggal': tanggal,
+      'kebiasaan_id': id,
+      'nilai': h.nilai,
+      'ringan': h.ringan ? 1 : 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
 
   Future<Lokasi?> lokasi() async {
     final r = {

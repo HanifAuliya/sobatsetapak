@@ -10,7 +10,10 @@ import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Satu alarm. [jenis]: "awal" (sebelum masuk), "masuk", atau "ulang" (hampir habis). */
+/**
+ * Satu alarm. [jenis]: "awal" (sebelum masuk), "masuk", "ulang" (hampir habis), atau "kebiasaan".
+ * Hanya "masuk" yang berbunyi terus, sisanya notifikasi biasa.
+ */
 data class Alarm(
     val at: Long,
     val tanggal: String,
@@ -159,7 +162,7 @@ object Notif {
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(PENGINGAT, "Pengingat sholat", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(PENGINGAT, "Pengingat", NotificationManager.IMPORTANCE_HIGH),
         )
     }
 

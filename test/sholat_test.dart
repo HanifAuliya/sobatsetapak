@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sobat_setapak/data/alarm_android.dart';
 import 'package:sobat_setapak/data/basis_data.dart';
@@ -72,6 +73,7 @@ void main() {
     expect(find.text('Mulai dari lokasimu'), findsOneWidget);
     await ketuk(t, find.text('Pilih lokasi'));
     await ketuk(t, find.text('Makassar'));
+    await ketuk(t, find.text('Sholat'));
     expect(find.text('Sholat wajib'), findsOneWidget);
     expect(terpasang, isNotEmpty);
 
@@ -90,6 +92,7 @@ void main() {
     await siapkan(t);
     await t.runAsync(() => p.simpanLokasi(const Lokasi('Makassar', -5.1477, 119.4327)));
     await t.pump();
+    await ketuk(t, find.text('Sholat'));
     await ketuk(t, find.text('Atur alarm'));
     await ketuk(t, find.text('Maghrib').last);
     await ketuk(t, find.text('Getar'));
@@ -110,5 +113,33 @@ void main() {
     await ketuk(t, find.text('Alarm belum siap'));
     expect(find.text('Mulai otomatis'), findsOneWidget);
     await expectLater(find.byType(Aplikasi), matchesGoldenFile('gambar/izin.png'));
+  });
+
+  testWidgets('buat kebiasaan, kerjakan, lihat kalendernya', (t) async {
+    await siapkan(t);
+    await t.runAsync(() => p.simpanLokasi(const Lokasi('Makassar', -5.1477, 119.4327)));
+    await t.pump();
+    await ketuk(t, find.text('Tambah'));
+    await t.enterText(find.byType(TextField).first, 'Belajar');
+    await ketuk(t, find.text('Durasi'));
+    await expectLater(find.byType(Aplikasi), matchesGoldenFile('gambar/form.png'));
+    await t.enterText(find.byType(TextField).last, 'Baca 1 halaman');
+    await ketuk(t, find.text('Simpan kebiasaan'));
+    expect(p.kebiasaan.single.judul, 'Belajar 30 menit');
+    expect(terpasang.where((x) => x['jenis'] == 'kebiasaan'), hasLength(60));
+
+    expect(find.text('0 dari 6 tapak'), findsOneWidget);
+    await ketuk(t, find.text('Selesai'));
+    await ketuk(t, find.text('Penuh, 30 menit'));
+    expect(p.hasil.values.single.nilai, 30);
+    expect(terpasang.where((x) => x['jenis'] == 'kebiasaan'), hasLength(59));
+    await t.drag(find.byType(ListView).first, const Offset(0, 900));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('1 dari 6 tapak'), findsOneWidget);
+    await expectLater(find.byType(Aplikasi), matchesGoldenFile('gambar/hari_ini.png'));
+
+    await ketuk(t, find.text('Belajar 30 menit'));
+    expect(find.text('30 dari 30 menit'), findsOneWidget);
+    await expectLater(find.byType(Aplikasi), matchesGoldenFile('gambar/kebiasaan.png'));
   });
 }

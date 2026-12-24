@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/alarm_android.dart';
 import 'data/basis_data.dart';
-import 'layar/sholat.dart';
+import 'layar/beranda.dart';
 import 'pengendali.dart';
 import 'tema.dart';
 
@@ -22,6 +22,6 @@ class Aplikasi extends StatelessWidget {
     title: 'Sobat Setapak',
     debugShowCheckedModeBanner: false,
     theme: tema(),
-    home: LayarSholat(p),
+    home: Beranda(p),
   );
 }

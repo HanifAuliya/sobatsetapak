@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'data/alarm_android.dart';
 import 'data/basis_data.dart';
 import 'data/jadwal.dart';
+import 'data/kebiasaan.dart';
 
 /// Keadaan layar Sholat. Setiap perubahan disimpan dulu, lalu alarm disusun ulang.
 class Pengendali extends ChangeNotifier {
@@ -19,6 +20,11 @@ class Pengendali extends ChangeNotifier {
   List<Sunnah> sunnah = [];
   Set<int> sunnahHariIni = {};
   Izin? izin;
+  String? nama;
+  List<Kebiasaan> kebiasaan = [];
+
+  /// Hasil hari ini, kuncinya id kebiasaan.
+  Map<int, Hasil> hasil = {};
   String? namaAzan;
   late DateTime dipilih = tanggalSaja(sekarang());
   late DateTime _hariTerakhir = dipilih;
@@ -49,6 +55,9 @@ class Pengendali extends ChangeNotifier {
       if (dipilih == _hariTerakhir) dipilih = hariIni;
       _hariTerakhir = hariIni;
     }
+    nama = await db.nama();
+    kebiasaan = await db.kebiasaan();
+    hasil = await db.hasilHari(kunciTanggal(hariIni));
     lokasi = await db.lokasi();
     atur = await db.aturAlarm();
     catatan = await db.sholat(tambahHari(hariIni, -6), tambahHari(hariIni, 1));
@@ -60,10 +69,41 @@ class Pengendali extends ChangeNotifier {
     notifyListeners();
   }
 
+  List<Kebiasaan> get kebiasaanHariIni => [
+    for (final k in kebiasaan)
+      if (k.aktif && k.pada(hariIni)) k,
+  ];
+
+  Future<void> simpanNama(String n) async {
+    await db.simpanNama(n);
+    nama = n;
+    notifyListeners();
+  }
+
+  Future<void> simpanKebiasaan(Kebiasaan k) async {
+    await db.simpanKebiasaan(k);
+    kebiasaan = await db.kebiasaan();
+    notifyListeners();
+    await _pasang();
+  }
+
+  Future<void> catatKebiasaan(DateTime h, Kebiasaan k, Hasil? x) async {
+    await db.catatKebiasaan(kunciTanggal(h), k.id!, x);
+    if (h == hariIni) x == null ? hasil.remove(k.id) : hasil[k.id!] = x;
+    notifyListeners();
+    await _pasang();
+  }
+
   Future<void> _pasang() async {
-    if (lokasi == null) return;
     await android.pasang(
-      susunAlarm(kini: sekarang(), lokasi: lokasi!, atur: atur, tercatat: catatan.keys.toSet()),
+      susunAlarm(
+        kini: sekarang(),
+        lokasi: lokasi,
+        atur: atur,
+        tercatat: catatan.keys.toSet(),
+        kebiasaan: kebiasaan,
+        kebiasaanSelesai: hasil.keys.toSet(),
+      ),
     );
   }
 
@@ -73,8 +113,8 @@ class Pengendali extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> catat(Waktu w, Status? s) async {
-    final tgl = _kunci;
+  Future<void> catat(Waktu w, Status? s, {DateTime? hari}) async {
+    final tgl = kunciTanggal(hari ?? dipilih);
     await db.catat(tgl, w, s);
     s == null ? catatan.remove('$tgl/${w.index}') : catatan['$tgl/${w.index}'] = s;
     notifyListeners();

@@ -1,5 +1,7 @@
 import 'package:adhan_dart/adhan_dart.dart';
 
+import 'kebiasaan.dart';
+
 /// Lima waktu wajib. Urutannya dipakai sebagai kunci di database, jangan diubah.
 enum Waktu {
   subuh('Subuh'),
@@ -114,16 +116,38 @@ String jam(DateTime t) =>
 /// [tercatat] berisi `tanggal/indeks waktu` yang sudah diisi, jadi tidak diingatkan lagi.
 List<Map<String, Object>> susunAlarm({
   required DateTime kini,
-  required Lokasi lokasi,
+  required Lokasi? lokasi,
   required Map<Waktu, AturAlarm> atur,
   required Set<String> tercatat,
+  List<Kebiasaan> kebiasaan = const [],
+  Set<int> kebiasaanSelesai = const {},
   int hari = 60,
 }) {
   final hasil = <Map<String, Object>>[];
   for (var i = 0; i < hari; i++) {
     final h = tambahHari(kini, i);
-    final jadwal = hitungJadwal(h, lokasi, atur);
+    final jadwal = lokasi == null ? null : hitungJadwal(h, lokasi, atur);
     final tgl = kunciTanggal(h);
+    for (final k in kebiasaan) {
+      if (!k.aktif || !k.ingatkan || !k.pada(h)) continue;
+      if (i == 0 && kebiasaanSelesai.contains(k.id)) continue;
+      final at = k.jamnya(h, jadwal);
+      if (at == null || !at.isAfter(kini)) continue;
+      hasil.add({
+        'at': at.millisecondsSinceEpoch,
+        'tanggal': tgl,
+        // Dijauhkan dari indeks sholat supaya tidak ikut terhapus saat sholat dicatat.
+        'waktu': 100 + k.id!,
+        'nama': k.judul,
+        'jam': jam(at),
+        'jenis': 'kebiasaan',
+        'suara': Suara.mati.name,
+        'isi': k.ringan.isEmpty
+            ? 'Yuk, satu tapak lagi.'
+            : 'Lagi sibuk? ${k.ringan} juga dihitung.',
+      });
+    }
+    if (jadwal == null) continue;
     for (final w in Waktu.values) {
       if (tercatat.contains('$tgl/${w.index}')) continue;
       final a = atur[w] ?? const AturAlarm();

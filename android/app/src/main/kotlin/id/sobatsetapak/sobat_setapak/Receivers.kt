@@ -36,7 +36,9 @@ class AlarmReceiver : BroadcastReceiver() {
         if (a.jenis == "ulang") {
             n.addAction(Notification.Action.Builder(null, "Sudah sholat", Notif.aksi(c, a, "sudah")).build())
         }
-        c.getSystemService(NotificationManager::class.java).notify(Notif.ID_PENGINGAT, n.build())
+        c.getSystemService(NotificationManager::class.java).notify(
+            if (a.jenis == "kebiasaan") 1000 + a.waktu else Notif.ID_PENGINGAT, n.build(),
+        )
     }
 }
 

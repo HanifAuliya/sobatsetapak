@@ -14,7 +14,7 @@ Future<T?> bukaLembar<T>(BuildContext context, String judulnya, Widget isinya) =
       ),
       builder: (c) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+          padding: EdgeInsets.fromLTRB(20, 10, 20, 28 + MediaQuery.viewInsetsOf(c).bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
