@@ -19,7 +19,11 @@ adb exec-out screencap -p > "$HASIL/buka.png"
 adb shell pidof $P >/dev/null || { echo "Aplikasi berhenti saat dibuka"; adb logcat -d -b crash; exit 1; }
 adb shell input keyevent HOME
 sleep 1
-adb shell am kill $P
+sleep 2
+# Dimatikan paksa supaya pengaturan lama di memori tidak menimpa berkas yang ditaruh di bawah.
+PID=$(adb shell pidof $P | tr -d '\r' || true)
+[ -z "$PID" ] || adb shell kill -9 $PID
+sleep 1
 
 DETIK=$(adb shell date +%s | tr -d '\r')
 AT=$(( (DETIK + 40) * 1000 ))
@@ -33,7 +37,9 @@ adb push /tmp/alarm.xml $DIR/alarm_sholat.xml
 adb shell "chown -R \$(stat -c %u:%g /data/data/$P) $DIR; chmod 660 $DIR/alarm_sholat.xml; restorecon -R $DIR"
 adb shell am broadcast -a android.intent.action.MY_PACKAGE_REPLACED -n $P/$K.PulihReceiver
 sleep 3
-adb shell dumpsys alarm | grep -A3 "$P" | head -20 | tee "$HASIL/terpasang.txt"
+adb shell dumpsys alarm > "$HASIL/terpasang.txt"
+grep -q "tag=\*walarm\*:alarm.0" "$HASIL/terpasang.txt" || {
+  echo "GAGAL: alarm tidak terpasang"; adb shell cat $DIR/alarm_sholat.xml; adb logcat -d | grep -iE "$P|AndroidRuntime" | tail -60; exit 1; }
 adb shell input keyevent SLEEP
 sleep 45
 
