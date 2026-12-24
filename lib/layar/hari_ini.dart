@@ -3,21 +3,21 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/diri.dart';
 import '../data/jadwal.dart';
 import '../data/kebiasaan.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'curah.dart';
 import 'izin.dart';
 import 'kebiasaan.dart';
+import 'latihan.dart';
 import 'lembar.dart';
 import 'lokasi.dart';
+import 'minggu.dart';
+import 'profil.dart';
 import 'sholat.dart';
-
-const _hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-const namaBulan = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', //
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
+import 'umum.dart';
 
 class LayarHariIni extends StatefulWidget {
   const LayarHariIni(this.p, {super.key});
@@ -48,7 +48,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
     super.dispose();
   }
 
-  void _nama() => bukaLembar<void>(context, 'Nama panggilan', _IsiNama(p));
+  bool get _adaLatihan => p.diri.jadwalLatihan(p.hariIni) || p.diri.sudahLatihan(p.hariIni);
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -63,11 +63,24 @@ class _LayarHariIniState extends State<LayarHariIni> {
             for (final w in Waktu.values) (jadwal.masuk[w]!, _sholat(w, jadwal.masuk[w]!)),
           for (final k in p.kebiasaanHariIni)
             (k.jamnya(h, jadwal) ?? tambahHari(h, 1), _kebiasaan(k)),
+          for (final k in p.diri.kegiatanPada(h))
+            (
+              k.menit == null
+                  ? tambahHari(h, 1)
+                  : DateTime(h.year, h.month, h.day, k.menit! ~/ 60, k.menit! % 60),
+              _kegiatan(k),
+            ),
+          if (_adaLatihan) (DateTime(h.year, h.month, h.day, 16, 30), _latihan()),
+          (DateTime(h.year, h.month, h.day, 21, 30), _curah()),
         ]..sort((a, b) => a.$1.compareTo(b.$1));
+        final kegiatan = p.diri.kegiatanPada(h);
         final selesai =
             Waktu.values.where((w) => p.catatan.containsKey('$tgl/${w.index}')).length +
-            p.kebiasaanHariIni.where((k) => p.hasil.containsKey(k.id)).length;
-        final total = 5 + p.kebiasaanHariIni.length;
+            p.kebiasaanHariIni.where((k) => p.hasil.containsKey(k.id)).length +
+            kegiatan.where((k) => k.selesai).length +
+            (p.diri.sudahLatihan(h) ? 1 : 0) +
+            (p.diri.curah.containsKey(tgl) ? 1 : 0);
+        final total = 6 + p.kebiasaanHariIni.length + kegiatan.length + (_adaLatihan ? 1 : 0);
         final nama = p.nama ?? '';
 
         return ListView(
@@ -80,7 +93,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${_hari[h.weekday - 1]}, ${h.day} ${namaBulan[h.month - 1]}',
+                        '${namaHari[h.weekday - 1]}, ${h.day} ${namaBulan[h.month - 1]}',
                         style: isi(15, tebal: 500, warna: Warna.teksRedup),
                       ),
                       Text(nama.isEmpty ? 'Halo' : 'Halo, $nama', style: judul(28)),
@@ -89,8 +102,8 @@ class _LayarHariIniState extends State<LayarHariIni> {
                 ),
                 const SizedBox(width: 12),
                 IconButton.filled(
-                  tooltip: 'Ubah nama panggilan',
-                  onPressed: _nama,
+                  tooltip: 'Profil',
+                  onPressed: () => buka(context, LayarProfil(p)),
                   style: IconButton.styleFrom(
                     backgroundColor: Warna.hijauTua,
                     foregroundColor: Warna.kuning,
@@ -118,8 +131,13 @@ class _LayarHariIniState extends State<LayarHariIni> {
             Row(
               children: [
                 Expanded(child: Text('Jadwalmu', style: isi(17, tebal: 700))),
+                TextButton(
+                  onPressed: () => buka(context, LayarMinggu(p)),
+                  child: Text('Minggu ini', style: isi(15, tebal: 700)),
+                ),
                 TextButton.icon(
-                  onPressed: () => bukaFormKebiasaan(context, p),
+                  onPressed: () =>
+                      bukaLembar<void>(context, 'Tambah ke jadwal', TambahJadwal(p, h)),
                   icon: const Icon(Icons.add, size: 20),
                   label: Text('Tambah', style: isi(15, tebal: 700)),
                 ),
@@ -160,6 +178,55 @@ class _LayarHariIniState extends State<LayarHariIni> {
     );
   }
 
+  Widget _kegiatan(Kegiatan k) => _Baris(
+    nama: k.nama,
+    ket: k.menit == null ? 'Kapan saja' : 'Jam ${jamMenit(k.menit!)}',
+    selesai: k.selesai,
+    kiri: k.id.isOdd,
+    label: k.selesai ? 'Beres' : 'Selesai',
+    warna: k.selesai ? Warna.kuning : null,
+    buka: () => bukaLembar<void>(context, 'Ubah kegiatan', IsiKegiatan(p, p.hariIni, k: k)),
+    tap: () => p.diri.ubahKegiatan(k, {'selesai': k.selesai ? 0 : 1}),
+  );
+
+  Widget _latihan() {
+    final sudah = p.diri.sudahLatihan(p.hariIni);
+    final g = p.diri.gerakanAktif.firstOrNull;
+    return _Baris(
+      nama: 'Workout',
+      ket: g == null ? 'Latihan ringan' : '${g.nama} ${g.target} ${g.satuan}',
+      selesai: sudah,
+      kiri: true,
+      label: sudah ? 'Beres' : 'Mulai',
+      warna: sudah ? Warna.kuning : null,
+      buka: () => buka(context, LayarLatihan(p)),
+      tap: () => buka(context, sudah || g == null ? LayarLatihan(p) : SesiLatihan(p)),
+    );
+  }
+
+  Widget _curah() {
+    final c = p.diri.curah[kunciTanggal(p.hariIni)];
+    return _Baris(
+      nama: 'Curah pikiran',
+      ket: 'Sebelum tidur',
+      selesai: c != null,
+      kiri: false,
+      label: c == null ? 'Tulis' : 'Beres',
+      warna: c == null ? null : Warna.kuning,
+      buka: () => buka(context, LayarCurah(p)),
+      tap: () => buka(context, TulisCurah(p)),
+    );
+  }
+
+  /// Sekali bolong tidak apa-apa, besoknya diajak versi ringannya dulu.
+  bool _bolongKemarin(Kebiasaan k) {
+    final h = tambahHari(p.hariIni, -1);
+    return k.ringan.isNotEmpty &&
+        k.pada(h) &&
+        p.semuaHasil.values.any((x) => x.containsKey(k.id)) &&
+        !(p.semuaHasil[kunciTanggal(h)]?.containsKey(k.id) ?? false);
+  }
+
   Widget _kebiasaan(Kebiasaan k) {
     final h = p.hasil[k.id];
     final kunci = 'k${k.id}';
@@ -170,7 +237,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
 
     return _Baris(
       nama: k.judul,
-      ket: k.kapan,
+      ket: h == null && _bolongKemarin(k) ? 'Kemarin bolong. ${k.ringan} juga cukup.' : k.kapan,
       selesai: h != null,
       kiri: k.id!.isOdd,
       label: h == null ? 'Selesai' : (h.ringan ? 'Versi ringan' : 'Beres'),
@@ -396,36 +463,4 @@ class _Bukit extends CustomPainter {
 
   @override
   bool shouldRepaint(_Bukit l) => l.selesai != selesai || l.total != total;
-}
-
-class _IsiNama extends StatefulWidget {
-  const _IsiNama(this.p);
-  final Pengendali p;
-
-  @override
-  State<_IsiNama> createState() => _IsiNamaState();
-}
-
-class _IsiNamaState extends State<_IsiNama> {
-  late final _t = TextEditingController(text: widget.p.nama);
-
-  @override
-  void dispose() {
-    _t.dispose();
-    super.dispose();
-  }
-
-  Future<void> _simpan() async {
-    await widget.p.simpanNama(_t.text.trim());
-    if (mounted) Navigator.pop(context);
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Isian(_t, petunjuk: 'Mau dipanggil apa?', fokus: true, selesai: _simpan),
-      const SizedBox(height: 18),
-      TombolBesar('Simpan', tap: _simpan),
-    ],
-  );
 }

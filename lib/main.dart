@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/alarm_android.dart';
 import 'data/basis_data.dart';
+import 'layar/awal.dart';
 import 'layar/beranda.dart';
+import 'layar/kunci.dart';
 import 'pengendali.dart';
 import 'tema.dart';
 
@@ -22,6 +24,10 @@ class Aplikasi extends StatelessWidget {
     title: 'Sobat Setapak',
     debugShowCheckedModeBanner: false,
     theme: tema(),
-    home: Beranda(p),
+    builder: (_, anak) => GerbangPin(p, anak!),
+    home: ListenableBuilder(
+      listenable: p,
+      builder: (_, _) => p.pengaturan.containsKey('awal_selesai') ? Beranda(p) : LayarAwal(p),
+    ),
   );
 }

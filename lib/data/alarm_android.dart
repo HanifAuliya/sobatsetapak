@@ -48,6 +48,18 @@ class AlarmAndroid {
     required int detik,
   }) => _k.invokeMethod('coba', {'nama': nama, 'jam': jam, 'suara': suara.name, 'detik': detik});
 
+  /// Membuka pemilih tempat simpan. False kalau dibatalkan.
+  Future<bool> simpanBerkas(String nama, String mime, Uint8List isi) async =>
+      await _k.invokeMethod<bool>('simpanBerkas', {'nama': nama, 'mime': mime, 'isi': isi}) ??
+      false;
+
+  /// Null kalau dibatalkan.
+  Future<Uint8List?> bukaBerkas() => _k.invokeMethod<Uint8List>('bukaBerkas');
+
+  /// Sidik jari, wajah, atau kunci layar HP.
+  Future<bool> kunciHp({bool cek = false}) async =>
+      await _k.invokeMethod<bool>('kunciHp', cek) ?? false;
+
   Future<String?> namaAzan() => _k.invokeMethod<String>('namaAzan');
   Future<String?> pilihAzan() => _k.invokeMethod<String>('pilihAzan');
 }

@@ -1,40 +1,25 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/jadwal.dart';
 import '../data/kebiasaan.dart';
 import '../pengendali.dart';
 import '../tema.dart';
-import 'hari_ini.dart';
 import 'lembar.dart';
+import 'minggu.dart';
+import 'umum.dart';
 
 void bukaKebiasaan(BuildContext c, Pengendali p, int id) =>
     Navigator.push(c, MaterialPageRoute<void>(builder: (_) => LayarKebiasaan(p, id)));
 
-void bukaFormKebiasaan(BuildContext c, Pengendali p, [Kebiasaan? k]) =>
-    Navigator.push(c, MaterialPageRoute<void>(builder: (_) => FormKebiasaan(p, k)));
-
-class _Kepala extends StatelessWidget {
-  const _Kepala(this.teks);
-  final String teks;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      IconButton.filled(
-        tooltip: 'Kembali',
-        onPressed: () => Navigator.pop(context),
-        style: IconButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Warna.teks,
-          minimumSize: const Size(44, 44),
-        ),
-        icon: const Icon(Icons.chevron_left),
-      ),
-      const SizedBox(width: 12),
-      Expanded(child: Text(teks, style: judul(26))),
-    ],
-  );
-}
+void bukaFormKebiasaan(
+  BuildContext c,
+  Pengendali p, {
+  Kebiasaan? k,
+  int? impian,
+  Kebiasaan? contoh,
+}) => buka<void>(c, FormKebiasaan(p, k ?? contoh, impian: impian));
 
 class LayarKebiasaan extends StatefulWidget {
   const LayarKebiasaan(this.p, this.id, {super.key});
@@ -69,9 +54,9 @@ class _LayarKebiasaanState extends State<LayarKebiasaan> {
     if (mounted && b == _bulan) setState(() => _hasil = h);
   }
 
-  void _geser(int n) {
+  void _geser(DateTime b) {
     setState(() {
-      _bulan = DateTime(_bulan.year, _bulan.month + n);
+      _bulan = b;
       _hasil = {};
     });
     _muat();
@@ -92,7 +77,7 @@ class _LayarKebiasaanState extends State<LayarKebiasaan> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: [
-            _Kepala(k.nama),
+            Kepala(k.nama),
             const SizedBox(height: 18),
             if (k.aktif)
               Container(
@@ -121,17 +106,22 @@ class _LayarKebiasaanState extends State<LayarKebiasaan> {
                       style: judul(32, tebal: 800, warna: Colors.white),
                     ),
                     const SizedBox(height: 16),
+                    if (h == null && k.ukuran == Ukuran.durasi) ...[
+                      TombolBesar('Mulai sekarang', tap: () => buka(context, HitungWaktu(p, k))),
+                      const SizedBox(height: 8),
+                    ],
                     TombolBesar(
                       h == null ? 'Catat hari ini' : 'Ubah catatan',
+                      utama: h != null || k.ukuran != Ukuran.durasi,
                       tap: () => _isi(k, p.hariIni),
                     ),
                   ],
                 ),
               ),
             const SizedBox(height: 18),
-            _navigasiBulan(),
+            NavBulan(_bulan, p.hariIni, _geser),
             const SizedBox(height: 10),
-            _kalender(k),
+            Kalender(_bulan, p.hariIni, warna: (h) => _warna(k, h), tap: (h) => _isi(k, h)),
             const SizedBox(height: 12),
             Text(_ringkasan(k), style: isi(15)),
             const SizedBox(height: 18),
@@ -141,7 +131,7 @@ class _LayarKebiasaanState extends State<LayarKebiasaan> {
                   child: TombolBesar(
                     'Ubah',
                     utama: false,
-                    tap: () => bukaFormKebiasaan(context, p, k),
+                    tap: () => bukaFormKebiasaan(context, p, k: k),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -171,79 +161,13 @@ class _LayarKebiasaanState extends State<LayarKebiasaan> {
         '${ringan > 0 ? ' $ringan di antaranya versi ringan.' : ''}';
   }
 
-  Widget _navigasiBulan() {
-    final terakhir = _bulan.year == p.hariIni.year && _bulan.month == p.hariIni.month;
-    return Row(
-      children: [
-        IconButton(
-          tooltip: 'Bulan sebelumnya',
-          onPressed: () => _geser(-1),
-          icon: const Icon(Icons.chevron_left),
-        ),
-        Expanded(
-          child: Text(
-            '${namaBulan[_bulan.month - 1]} ${_bulan.year}',
-            textAlign: TextAlign.center,
-            style: judul(20),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Bulan berikutnya',
-          onPressed: terakhir ? null : () => _geser(1),
-          icon: const Icon(Icons.chevron_right),
-        ),
-      ],
-    );
-  }
-
-  Widget _kalender(Kebiasaan k) {
-    final jumlah = DateTime(_bulan.year, _bulan.month + 1, 0).day;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-      child: GridView.count(
-        crossAxisCount: 7,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 5,
-        crossAxisSpacing: 5,
-        children: [
-          for (final n in namaHariPendek)
-            Center(
-              child: Text(n, style: isi(13, warna: Warna.teksRedup)),
-            ),
-          for (var i = 1; i < _bulan.weekday; i++) const SizedBox(),
-          for (var d = 1; d <= jumlah; d++) _kotak(k, DateTime(_bulan.year, _bulan.month, d)),
-        ],
-      ),
-    );
-  }
-
-  Widget _kotak(Kebiasaan k, DateTime h) {
+  (Color, Color) _warna(Kebiasaan k, DateTime h) {
     final x = _hasil[kunciTanggal(h)];
-    final nanti = h.isAfter(p.hariIni);
-    final (latar, teks) = x == null
-        ? (nanti || !k.pada(h) ? Colors.white : const Color(0xFFE6EEE8), Warna.teks)
+    return x == null
+        ? (k.pada(h) ? kotakKosong : Colors.white, Warna.teks)
         : x.ringan
         ? (Warna.hijauMuda, Warna.teks)
         : (Warna.hijauTua, Colors.white);
-    return Material(
-      color: latar,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(13),
-        side: h == p.hariIni ? const BorderSide(color: Warna.kuning, width: 3) : BorderSide.none,
-      ),
-      child: InkWell(
-        customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-        onTap: nanti ? null : () => _isi(k, h),
-        child: Center(
-          child: Text(
-            '${h.day}',
-            style: isi(15, tebal: nanti ? 400 : 700, warna: nanti ? Warna.teksRedup : teks),
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -319,9 +243,10 @@ class _IsiHasilState extends State<_IsiHasil> {
 }
 
 class FormKebiasaan extends StatefulWidget {
-  const FormKebiasaan(this.p, this.k, {super.key});
+  const FormKebiasaan(this.p, this.k, {super.key, this.impian});
   final Pengendali p;
   final Kebiasaan? k;
+  final int? impian;
 
   @override
   State<FormKebiasaan> createState() => _FormKebiasaanState();
@@ -339,6 +264,7 @@ class _FormKebiasaanState extends State<FormKebiasaan> {
   late int _hari = _k?.hari ?? semuaHari;
   late Waktu _habis = _k?.habis ?? Waktu.isya;
   late int? _menit = _k?.menit;
+  late int? _impian = _k?.impian ?? widget.impian;
   late bool _ingatkan = _k?.ingatkan ?? true;
 
   @override
@@ -357,17 +283,8 @@ class _FormKebiasaanState extends State<FormKebiasaan> {
       (_ukuran != Ukuran.jumlah || _satuan.text.trim().isNotEmpty);
 
   Future<void> _jam() async {
-    final m = _menit ?? 20 * 60;
-    final t = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
-      helpText: 'Pilih jam',
-      cancelText: 'Batal',
-      confirmText: 'Pilih',
-      builder: (c, anak) =>
-          MediaQuery(data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true), child: anak!),
-    );
-    if (t != null) setState(() => _menit = t.hour * 60 + t.minute);
+    final m = await pilihJam(context, _menit);
+    if (m != null) setState(() => _menit = m);
   }
 
   Future<void> _simpan() async {
@@ -388,6 +305,7 @@ class _FormKebiasaanState extends State<FormKebiasaan> {
         ringan: _ringan.text.trim(),
         ingatkan: _ingatkan,
         aktif: _k?.aktif ?? true,
+        impian: _impian,
       ),
     );
     if (mounted) Navigator.pop(context);
@@ -415,7 +333,7 @@ class _FormKebiasaanState extends State<FormKebiasaan> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Kepala(_k == null ? 'Kebiasaan baru' : 'Ubah kebiasaan'),
+            Kepala(_k?.id == null ? 'Kebiasaan baru' : 'Ubah kebiasaan'),
             const SizedBox(height: 18),
             _bagian(
               'Nama kebiasaan',
@@ -477,6 +395,18 @@ class _FormKebiasaanState extends State<FormKebiasaan> {
               'Versi ringan untuk hari sibuk',
               Isian(_ringan, petunjuk: 'Misalnya baca 1 halaman'),
             ),
+            if (widget.p.diri.impian.any((i) => i.aktif))
+              _bagian(
+                'Mendukung impian',
+                _pilihan([
+                  for (final i in widget.p.diri.impian.where((i) => i.aktif))
+                    Pilihan(
+                      i.nama,
+                      aktif: _impian == i.id,
+                      tap: () => setState(() => _impian = _impian == i.id ? null : i.id),
+                    ),
+                ]),
+              ),
             _bagian(
               'Ingatkan',
               _pilihan([
@@ -526,5 +456,126 @@ class _FormKebiasaanState extends State<FormKebiasaan> {
       minimumSize: const Size(56, 56),
     ),
     icon: Icon(ikon),
+  );
+}
+
+/// Penghitung waktu. Jam mulainya disimpan, jadi tetap jalan walau aplikasinya ditutup.
+class HitungWaktu extends StatefulWidget {
+  const HitungWaktu(this.p, this.k, {super.key});
+  final Pengendali p;
+  final Kebiasaan k;
+
+  @override
+  State<HitungWaktu> createState() => _HitungWaktuState();
+}
+
+class _HitungWaktuState extends State<HitungWaktu> {
+  late final _kunci = 'hitung_${widget.k.id}';
+
+  /// Detik yang sudah terkumpul sebelum jeda terakhir, dan jam mulai yang sedang berjalan.
+  int _kumpul = 0;
+  DateTime? _mulai;
+  Timer? _detak;
+
+  int get _detik =>
+      _kumpul + (_mulai == null ? 0 : widget.p.sekarang().difference(_mulai!).inSeconds);
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.p.pengaturan[_kunci]?.split('/');
+    // Sisa dari hari sebelumnya tidak dilanjutkan.
+    if (s != null && s[0] == kunciTanggal(widget.p.hariIni)) {
+      _kumpul = int.parse(s[1]);
+      final m = int.parse(s[2]);
+      if (m > 0) _mulai = DateTime.fromMillisecondsSinceEpoch(m);
+    } else {
+      _mulai = widget.p.sekarang();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _simpan());
+    }
+    _detak = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _detak?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _simpan() => widget.p.simpanPengaturan(
+    _kunci,
+    '${kunciTanggal(widget.p.hariIni)}/$_kumpul/${_mulai?.millisecondsSinceEpoch ?? 0}',
+  );
+
+  Future<void> _jeda() async {
+    setState(() {
+      if (_mulai == null) {
+        _mulai = widget.p.sekarang();
+      } else {
+        _kumpul = _detik;
+        _mulai = null;
+      }
+    });
+    await _simpan();
+  }
+
+  Future<void> _selesai() async {
+    final menit = (_detik / 60).ceil();
+    await widget.p.simpanPengaturan(_kunci, null);
+    await widget.p.catatKebiasaan(widget.p.hariIni, widget.k, Hasil(menit));
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Warna.hijauTua,
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: IconButton(
+                tooltip: 'Kembali',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.chevron_left, color: Colors.white),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              widget.k.nama,
+              textAlign: TextAlign.center,
+              style: judul(30, warna: Colors.white),
+            ),
+            const SizedBox(height: 12),
+            FittedBox(
+              child: Text(
+                '${_detik ~/ 60}.${(_detik % 60).toString().padLeft(2, '0')}',
+                style: judul(96, tebal: 800, warna: Warna.kuning),
+              ),
+            ),
+            Text(
+              'dari ${widget.k.target} menit',
+              textAlign: TextAlign.center,
+              style: isi(17, warna: KartuHijau.redup),
+            ),
+            const SizedBox(height: 18),
+            Batang(_detik / 60 / widget.k.target, Warna.kuning, dasar: Warna.hijau),
+            const SizedBox(height: 10),
+            Text(
+              'Tetap jalan walau layarnya dikunci.',
+              textAlign: TextAlign.center,
+              style: isi(15, warna: KartuHijau.redup),
+            ),
+            const Spacer(),
+            TombolBesar('Selesai', tap: _selesai),
+            const SizedBox(height: 10),
+            TombolBesar(_mulai == null ? 'Lanjut' : 'Jeda', utama: false, tap: _jeda),
+          ],
+        ),
+      ),
+    ),
   );
 }

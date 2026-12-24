@@ -12,9 +12,9 @@ Uint8List acak(int n) {
   return Uint8List.fromList(List.generate(n, (_) => r.nextInt(256)));
 }
 
-Future<SecretKey> _kunci(String sandi, List<int> garam) => Pbkdf2(
+Future<SecretKey> _kunci(String sandi, List<int> garam, {int putaran = 150000}) => Pbkdf2(
   macAlgorithm: Hmac.sha256(),
-  iterations: 150000,
+  iterations: putaran,
   bits: 256,
 ).deriveKeyFromPassword(password: sandi, nonce: garam);
 
@@ -67,7 +67,7 @@ Future<String> hasilPin(String pin, [String? garam]) async {
 }
 
 Future<String> _pin((String, String) x) async =>
-    base64Encode(await (await _kunci(x.$1, base64Decode(x.$2))).extractBytes());
+    base64Encode(await (await _kunci(x.$1, base64Decode(x.$2), putaran: 20000)).extractBytes());
 
 Future<bool> pinCocok(String pin, String tersimpan) async =>
     await hasilPin(pin, tersimpan.split(':').first) == tersimpan;

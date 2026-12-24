@@ -3,12 +3,16 @@ package id.sobatsetapak.sobat_setapak
 import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -18,6 +22,8 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var tungguAzan: MethodChannel.Result? = null
+    private var tungguBerkas: MethodChannel.Result? = null
+    private var isiBerkas: ByteArray? = null
 
     override fun configureFlutterEngine(e: FlutterEngine) {
         super.configureFlutterEngine(e)
@@ -59,6 +65,27 @@ class MainActivity : FlutterActivity() {
                         PILIH_AZAN,
                     )
                 }
+                "simpanBerkas" -> {
+                    tungguBerkas?.success(null)
+                    tungguBerkas = r
+                    isiBerkas = m.argument<ByteArray>("isi")
+                    startActivityForResult(
+                        Intent(Intent.ACTION_CREATE_DOCUMENT).setType(m.argument<String>("mime"))
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .putExtra(Intent.EXTRA_TITLE, m.argument<String>("nama")),
+                        SIMPAN_BERKAS,
+                    )
+                }
+                "bukaBerkas" -> {
+                    tungguBerkas?.success(null)
+                    tungguBerkas = r
+                    startActivityForResult(
+                        Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                            .addCategory(Intent.CATEGORY_OPENABLE),
+                        BUKA_BERKAS,
+                    )
+                }
+                "kunciHp" -> kunciHp(m.arguments as Boolean, r)
                 else -> r.notImplemented()
             }
         }
@@ -121,6 +148,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(kode: Int, hasil: Int, data: Intent?) {
         super.onActivityResult(kode, hasil, data)
+        if (kode == SIMPAN_BERKAS || kode == BUKA_BERKAS) return berkas(kode, hasil, data?.data)
         if (kode != PILIH_AZAN) return
         val r = tungguAzan ?: return
         tungguAzan = null
@@ -137,7 +165,52 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun berkas(kode: Int, hasil: Int, uri: Uri?) {
+        val r = tungguBerkas ?: return
+        val isi = isiBerkas
+        tungguBerkas = null
+        isiBerkas = null
+        if (hasil != Activity.RESULT_OK || uri == null) return r.success(null)
+        try {
+            if (kode == BUKA_BERKAS) {
+                r.success(contentResolver.openInputStream(uri)!!.use { it.readBytes() })
+            } else {
+                contentResolver.openOutputStream(uri, "wt")!!.use { it.write(isi!!) }
+                r.success(true)
+            }
+        } catch (e: Exception) {
+            r.error("berkas", e.message, null)
+        }
+    }
+
+    /** Memakai sidik jari atau kunci layar HP, jadi lupa PIN aplikasi masih bisa masuk. */
+    private fun kunciHp(cek: Boolean, r: MethodChannel.Result) {
+        val km = getSystemService(KeyguardManager::class.java)
+        if (cek || Build.VERSION.SDK_INT < 30 || !km.isDeviceSecure) {
+            return r.success(cek && Build.VERSION.SDK_INT >= 30 && km.isDeviceSecure)
+        }
+        BiometricPrompt.Builder(this)
+            .setTitle("Buka Sobat Setapak")
+            .setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+            )
+            .build()
+            .authenticate(
+                CancellationSignal(), mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(h: BiometricPrompt.AuthenticationResult?) =
+                        r.success(true)
+
+                    override fun onAuthenticationError(kode: Int, pesan: CharSequence?) =
+                        r.success(false)
+                },
+            )
+    }
+
     companion object {
         private const val PILIH_AZAN = 41
+        private const val SIMPAN_BERKAS = 42
+        private const val BUKA_BERKAS = 43
     }
 }

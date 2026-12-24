@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class Warna {
@@ -107,12 +108,18 @@ class Isian extends StatelessWidget {
     this.angka = false,
     this.selesai,
     this.ubah,
+    this.panjang,
+    this.awalan,
+    this.format,
   });
   final TextEditingController kendali;
   final String petunjuk;
   final bool fokus, angka;
   final VoidCallback? selesai;
   final ValueChanged<String>? ubah;
+  final int? panjang;
+  final String? awalan;
+  final List<TextInputFormatter>? format;
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +130,8 @@ class Isian extends StatelessWidget {
     return TextField(
       controller: kendali,
       autofocus: fokus,
-      maxLength: angka ? 5 : 40,
+      maxLength: panjang ?? (angka ? 5 : 60),
+      inputFormatters: format,
       keyboardType: angka ? TextInputType.number : null,
       textCapitalization: TextCapitalization.sentences,
       onSubmitted: (_) => selesai?.call(),
@@ -133,6 +141,8 @@ class Isian extends StatelessWidget {
         counterText: '',
         filled: true,
         fillColor: Colors.white,
+        prefixText: awalan,
+        prefixStyle: isi(18, tebal: 600),
         hintText: petunjuk,
         hintStyle: isi(18, warna: Warna.teksRedup),
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),

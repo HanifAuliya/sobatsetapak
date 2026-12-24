@@ -11,6 +11,8 @@ import 'atur_alarm.dart';
 import 'izin.dart';
 import 'lembar.dart';
 import 'lokasi.dart';
+import 'sholat_bulan.dart';
+import 'umum.dart';
 
 const warnaStatus = {
   Status.awal: Warna.kuning,
@@ -80,8 +82,7 @@ class _LayarSholatState extends State<LayarSholat> {
             const SizedBox(height: 10),
             _wajib(),
             const SizedBox(height: 18),
-            Text('Sholat sunnah', style: isi(17, tebal: 700)),
-            const SizedBox(height: 10),
+            SubJudul('Sholat sunnah', aksi: 'Kalender', tap: () => buka(context, LayarSunnah(p))),
             _sunnah(),
             const SizedBox(height: 18),
             _menu(),
@@ -222,46 +223,65 @@ class _LayarSholatState extends State<LayarSholat> {
     );
   }
 
-  Widget _sunnah() => Row(
+  Widget _sunnah() => GridView.count(
+    crossAxisCount: 3,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    mainAxisSpacing: 8,
+    crossAxisSpacing: 8,
+    childAspectRatio: 1.15,
     children: [
-      for (final (i, s) in p.sunnah.indexed) ...[
-        if (i > 0) const SizedBox(width: 8),
-        Expanded(
-          child: Semantics(
-            button: true,
-            selected: p.sunnahHariIni.contains(s.id),
-            child: Material(
-              color: p.sunnahHariIni.contains(s.id) ? Warna.kuning : Colors.white,
+      for (final s in p.sunnah)
+        Semantics(
+          button: true,
+          selected: p.sunnahHariIni.contains(s.id),
+          child: Material(
+            color: p.sunnahHariIni.contains(s.id) ? Warna.kuning : Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            child: InkWell(
               borderRadius: BorderRadius.circular(22),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(22),
-                onTap: () => p.catatSunnah(s.id),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.check,
-                        size: 20,
-                        color: Warna.teks.withValues(
-                          alpha: p.sunnahHariIni.contains(s.id) ? 1 : 0.25,
-                        ),
+              onTap: () =>
+                  s.nama == 'Rawatib' ? buka(context, LayarRawatib(p)) : p.catatSunnah(s.id),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.check,
+                      size: 20,
+                      color: Warna.teks.withValues(
+                        alpha: p.sunnahHariIni.contains(s.id) ? 1 : 0.25,
                       ),
-                      const SizedBox(height: 16),
-                      Text(s.nama, style: isi(16, tebal: 700)),
-                    ],
-                  ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      s.nama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: isi(16, tebal: 700),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
-      ],
     ],
   );
 
   Widget _menu() => Kartu([
+    BarisMenu(
+      'Tracker bulanan',
+      'Bandingkan dengan bulan lalu',
+      () => buka(context, LayarTracker(p)),
+    ),
+    BarisMenu(
+      'Qadha',
+      'Yang belum diganti',
+      () => buka(context, LayarQadha(p)),
+      kanan: '${p.qadha.values.fold(0, (a, b) => a + b)}',
+    ),
     BarisMenu('Lokasi', p.lokasi!.nama, _lokasi),
     BarisMenu(
       'Izin alarm',
@@ -302,7 +322,8 @@ class BarisMenu extends StatelessWidget {
 }
 
 class PilihStatus extends StatelessWidget {
-  const PilihStatus(this.kini, this.pilih, {super.key});
+  const PilihStatus(this.kini, this.pilih, {super.key, this.latar = Warna.dasar});
+  final Color latar;
   final Status? kini;
 
   /// Null berarti pilihannya dibatalkan.
@@ -311,7 +332,7 @@ class PilihStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TigaPilihan([
     for (final o in Status.values)
-      (o.nama, kini == o ? warnaStatus[o]! : Warna.dasar, () => pilih(kini == o ? null : o)),
+      (o.nama, kini == o ? warnaStatus[o]! : latar, () => pilih(kini == o ? null : o)),
   ]);
 }
 

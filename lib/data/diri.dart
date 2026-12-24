@@ -81,7 +81,10 @@ class Latihan {
 }
 
 class Curah {
-  const Curah(this.tanggal, this.suasana, this.isi);
+  const Curah(this.tanggal, this.suasana, this.isi, this.semat);
+
+  /// Tampil di halaman utama.
+  final bool semat;
   final String tanggal;
 
   /// 0 berat sampai 4 senang.
@@ -176,6 +179,7 @@ class Diri extends ChangeNotifier {
           b['tanggal']! as String,
           b['suasana']! as int,
           b['isi']! as String,
+          b['semat'] == 1,
         ),
     };
     fokus = {for (final b in await db.semua('fokus')) b['bulan']! as String: b['isi']! as String};
@@ -319,7 +323,24 @@ class Diri extends ChangeNotifier {
   }
 
   Future<void> simpanCurah(String tanggal, int suasana, String isi) async {
-    await db.taruh('curah', {'tanggal': tanggal, 'suasana': suasana, 'isi': isi});
+    await db.taruh('curah', {
+      'tanggal': tanggal,
+      'suasana': suasana,
+      'isi': isi,
+      'semat': curah[tanggal]?.semat ?? false ? 1 : 0,
+    });
+    await muat();
+  }
+
+  List<Curah> get disematkan => curah.values.where((c) => c.semat).toList();
+
+  Future<void> sematkan(Curah c, bool semat) async {
+    await db.taruh('curah', {
+      'tanggal': c.tanggal,
+      'suasana': c.suasana,
+      'isi': c.isi,
+      'semat': semat ? 1 : 0,
+    });
     await muat();
   }
 

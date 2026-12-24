@@ -4,9 +4,10 @@ import '../pengendali.dart';
 import '../tema.dart';
 import 'diri.dart';
 import 'hari_ini.dart';
+import 'setapak.dart';
 import 'sholat.dart';
+import 'uang.dart';
 
-/// Menu bawah. Uang dan Setapak menyusul saat layarnya sudah ada.
 class Beranda extends StatefulWidget {
   const Beranda(this.p, {super.key});
   final Pengendali p;
@@ -40,7 +41,13 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
   Widget build(BuildContext context) => Scaffold(
     body: IndexedStack(
       index: _i,
-      children: [LayarHariIni(widget.p), LayarSholat(widget.p), LayarDiri(widget.p)],
+      children: [
+        LayarHariIni(widget.p),
+        LayarSholat(widget.p),
+        LayarUang(widget.p),
+        LayarDiri(widget.p),
+        LayarSetapak(widget.p),
+      ],
     ),
     bottomNavigationBar: Material(
       color: Colors.white,
@@ -50,7 +57,7 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Row(
             children: [
-              for (final (i, n) in ['Hari ini', 'Sholat', 'Diri'].indexed)
+              for (final (i, n) in ['Hari ini', 'Sholat', 'Uang', 'Diri', 'Setapak'].indexed)
                 Expanded(
                   child: Semantics(
                     selected: i == _i,
@@ -58,10 +65,13 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
                       onPressed: () => setState(() => _i = i),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                         backgroundColor: i == _i ? Warna.kuning : null,
                         foregroundColor: i == _i ? Warna.teks : Warna.teksRedup,
                       ),
-                      child: Text(n, style: isi(15, tebal: i == _i ? 700 : 600)),
+                      child: FittedBox(
+                        child: Text(n, style: isi(14, tebal: i == _i ? 700 : 600)),
+                      ),
                     ),
                   ),
                 ),

@@ -105,7 +105,8 @@ class BasisData {
       jumlah INTEGER NOT NULL, terbaik INTEGER NOT NULL, ringan INTEGER NOT NULL DEFAULT 0)''',
     'libur (tanggal TEXT PRIMARY KEY)',
     'berat (tanggal TEXT PRIMARY KEY, gram INTEGER NOT NULL)',
-    'curah (tanggal TEXT PRIMARY KEY, suasana INTEGER NOT NULL, isi TEXT NOT NULL)',
+    '''curah (tanggal TEXT PRIMARY KEY, suasana INTEGER NOT NULL, isi TEXT NOT NULL,
+      semat INTEGER NOT NULL DEFAULT 0)''',
     'fokus (bulan TEXT PRIMARY KEY, isi TEXT NOT NULL)',
   ];
 

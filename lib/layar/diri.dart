@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/jadwal.dart';
 import '../data/kebiasaan.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'curah.dart';
 import 'kebiasaan.dart';
+import 'latihan.dart';
 import 'sholat.dart';
+import 'umum.dart';
 
 class LayarDiri extends StatelessWidget {
   const LayarDiri(this.p, {super.key});
@@ -22,8 +26,27 @@ class LayarDiri extends StatelessWidget {
           children: [
             Text('Diri', style: judul(28)),
             const SizedBox(height: 18),
-            Text('Kebiasaanku', style: isi(17, tebal: 700)),
-            const SizedBox(height: 10),
+            Kartu([
+              BarisMenu(
+                'Workout',
+                p.diri.gerakanAktif.isEmpty
+                    ? 'Pilih gerakan pertama'
+                    : p.diri.sudahLatihan(p.hariIni)
+                    ? 'Beres hari ini'
+                    : p.diri.jadwalLatihan(p.hariIni)
+                    ? 'Jadwalnya hari ini'
+                    : 'Hari ini istirahat',
+                () => buka(context, LayarLatihan(p)),
+              ),
+              BarisMenu(
+                'Curah pikiran',
+                p.diri.curah.containsKey(kunciTanggal(p.hariIni))
+                    ? 'Sudah menulis hari ini'
+                    : 'Satu kalimat juga cukup',
+                () => buka(context, LayarCurah(p)),
+              ),
+            ]),
+            const SubJudul('Kebiasaanku'),
             Kartu([
               for (final k in aktif) _baris(context, k),
               BarisMenu(

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'data/alarm_android.dart';
 import 'data/basis_data.dart';
+import 'data/cadangan.dart';
 import 'data/diri.dart';
 import 'data/evaluasi.dart';
 import 'data/jadwal.dart';
@@ -127,6 +128,39 @@ class Pengendali extends ChangeNotifier {
     await db.simpanPengaturan(kunci, isi);
     isi == null ? pengaturan.remove(kunci) : pengaturan[kunci] = isi;
     notifyListeners();
+  }
+
+  /// PIN dan penghitung waktu hanya berlaku di HP ini, jadi tidak ikut dicadangkan.
+  static bool _milikHp(Object? kunci) => kunci == 'pin' || '$kunci'.startsWith('hitung_');
+
+  /// False kalau tempat simpannya batal dipilih.
+  Future<bool> cadangkan(String sandi) async {
+    final data = await db.ekspor();
+    final t = data['tabel']! as Map<String, Object?>;
+    t['pengaturan'] = [
+      for (final b in t['pengaturan']! as List<Map<String, Object?>>)
+        if (!_milikHp(b['kunci'])) b,
+    ];
+    final tgl = kunciTanggal(hariIni);
+    final ok = await android.simpanBerkas(
+      'sobat-setapak-$tgl.cadangan',
+      'application/octet-stream',
+      await kunciCadangan(data, sandi),
+    );
+    if (ok) await simpanPengaturan('cadangan_terakhir', tgl);
+    return ok;
+  }
+
+  Future<void> pulihkan(Map<String, Object?> data) async {
+    final pin = pengaturan['pin'];
+    await db.impor(data);
+    if (pin != null) await db.simpanPengaturan('pin', pin);
+    await muat();
+  }
+
+  Future<void> hapusSemua() async {
+    await db.kosongkan();
+    await muat();
   }
 
   Future<void> catatRawatib(DateTime h, int bagian) async {
