@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sobat_setapak/data/diri.dart';
+import 'package:sobat_setapak/data/jadwal.dart';
 import 'package:sobat_setapak/layar/pembuka.dart';
+import 'package:sobat_setapak/layar/umum.dart';
 import 'package:sobat_setapak/tema.dart';
 
 import 'pembantu.dart';
@@ -112,5 +114,27 @@ void main() {
     await ketuk(t, find.byType(Switch).at(1));
     await ketuk(t, find.text('Selesai').last);
     expect(find.text('Uang hari ini'), findsNothing);
+  });
+
+  testWidgets('kalender sunnah: pilih kemarin lalu centang', (t) async {
+    final p = await mulai(t);
+    await t.runAsync(() => p.simpanLokasi(const Lokasi('Makassar', -5.1477, 119.4327)));
+    await t.pump();
+    await ketuk(t, find.text('Sholat').last);
+    await t.drag(find.byType(ListView).last, const Offset(0, -600));
+    await t.pump(const Duration(seconds: 1));
+    await ketuk(t, find.text('Kalender sunnah'));
+    expect(find.text('21 sampai 27 Desember'), findsOneWidget);
+    await ketuk(t, find.text('Rab').first);
+    expect(find.text('Kemarin, 23 Desember'), findsOneWidget);
+    await ketuk(t, find.byType(BarisCentang).first);
+    final id = p.sunnah.firstWhere((s) => s.nama == 'Dhuha').id;
+    expect(p.semuaSunnah['2026-12-23'], {id});
+    expect(find.text('1 dari 3 sunnah'), findsOneWidget);
+    // Yang belum harinya tidak bisa dipilih.
+    await ketuk(t, find.text('Sab').first);
+    expect(find.text('Kemarin, 23 Desember'), findsOneWidget);
+    await ketuk(t, find.byTooltip('Minggu sebelumnya'));
+    expect(find.text('Minggu, 20 Desember'), findsOneWidget);
   });
 }

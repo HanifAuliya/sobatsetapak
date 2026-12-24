@@ -82,7 +82,11 @@ class _LayarSholatState extends State<LayarSholat> {
             const SizedBox(height: 10),
             _wajib(),
             const SizedBox(height: 18),
-            SubJudul('Sholat sunnah', aksi: 'Kalender', tap: () => buka(context, LayarSunnah(p))),
+            SubJudul(
+              'Sholat sunnah',
+              aksi: 'Kalender sunnah',
+              tap: () => buka(context, LayarSunnah(p)),
+            ),
             _sunnah(),
             const SizedBox(height: 18),
             _menu(),

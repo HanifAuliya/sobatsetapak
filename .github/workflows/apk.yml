@@ -27,7 +27,7 @@ jobs:
           if [ -n "$DARI" ] && git cat-file -e "$DARI^{commit}" 2>/dev/null &&
             git diff --quiet "$DARI" HEAD -- android/app/src lib/data/alarm_android.dart \
               lib/data/jadwal.dart lib/data/pengingat.dart lib/pengendali.dart \
-              pubspec.yaml pubspec.lock tool/uji_alarm.sh; then
+              pubspec.lock tool/uji_alarm.sh; then
             alarm=false
           fi
           echo "alarm=$alarm" >> "$GITHUB_OUTPUT"

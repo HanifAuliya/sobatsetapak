@@ -75,6 +75,12 @@ Future<void> isi(Pengendali p) async {
         await p.catat(w, Status.values[(i + w.index) % 5 == 0 ? 2 : i % 2], hari: h);
       }
     }
+    for (final (j, s) in p.sunnah.indexed) {
+      if ((i * (j + 2)) % 3 > 0 && s.nama != 'Rawatib') await p.catatSunnah(s.id, hari: h);
+    }
+    for (var b = 0; b < i % 6; b++) {
+      await p.catatRawatib(h, b);
+    }
     if (i % 4 == 0) {
       await d.simpanCurah(
         kunciTanggal(h),

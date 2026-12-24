@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/basis_data.dart';
 import '../data/evaluasi.dart';
 import '../data/jadwal.dart';
+import '../data/kebiasaan.dart';
 import '../pengendali.dart';
 import '../tema.dart';
 import 'impian.dart';
@@ -125,9 +126,20 @@ const _rawatib = [
   ('Habis Isya', 2),
 ];
 
+/// Berapa dari lima waktu yang rawatibnya dikerjakan.
+int jumlahRawatib(Pengendali p, DateTime h) {
+  final t = kunciTanggal(h);
+  final rinci = p.rawatib[t]?.length ?? 0;
+  if (rinci > 0) return rinci;
+  // Centang dari versi 0.1.0 belum punya rincian, dihitung satu.
+  final id = p.sunnah.where((s) => s.nama == 'Rawatib').firstOrNull?.id;
+  return p.semuaSunnah[t]?.contains(id) ?? false ? 1 : 0;
+}
+
 class LayarRawatib extends StatefulWidget {
-  const LayarRawatib(this.p, {super.key});
+  const LayarRawatib(this.p, {super.key, this.hari});
   final Pengendali p;
+  final DateTime? hari;
 
   @override
   State<LayarRawatib> createState() => _LayarRawatibState();
@@ -135,17 +147,8 @@ class LayarRawatib extends StatefulWidget {
 
 class _LayarRawatibState extends State<LayarRawatib> {
   Pengendali get p => widget.p;
-  late DateTime _h = p.dipilih;
+  late DateTime _h = widget.hari ?? p.dipilih;
   late DateTime _bulan = DateTime(_h.year, _h.month);
-
-  int _n(DateTime h) {
-    final t = kunciTanggal(h);
-    final rinci = p.rawatib[t]?.length ?? 0;
-    if (rinci > 0) return rinci;
-    // Centang dari versi 0.1.0 belum punya rincian, dihitung satu.
-    final id = p.sunnah.where((s) => s.nama == 'Rawatib').firstOrNull?.id;
-    return p.semuaSunnah[t]?.contains(id) ?? false ? 1 : 0;
-  }
 
   @override
   Widget build(BuildContext context) => Halaman(p, 'Sholat rawatib', (context) {
@@ -159,7 +162,7 @@ class _LayarRawatibState extends State<LayarRawatib> {
         _bulan,
         p.hariIni,
         dipilih: _h,
-        warna: (h) => warnaTingkat(_n(h), 5),
+        warna: (h) => warnaTingkat(jumlahRawatib(p, h), 5),
         tap: (h) => setState(() => _h = h),
       ),
       SubJudul(
@@ -201,16 +204,202 @@ class _LayarSunnahState extends State<LayarSunnah> {
   Pengendali get p => widget.p;
   late DateTime _bulan = DateTime(p.hariIni.year, p.hariIni.month);
   int? _id;
+  late DateTime _h = p.hariIni;
+
+  /// Senin di minggu yang sedang dilihat.
+  late DateTime _senin = _awalMinggu(p.hariIni);
+
+  static DateTime _awalMinggu(DateTime h) => tambahHari(h, 1 - h.weekday);
+
+  void _geser(int minggu) => setState(() {
+    _senin = tambahHari(_senin, 7 * minggu);
+    final minggunya = _senin == _awalMinggu(p.hariIni);
+    _h = minggunya ? p.hariIni : tambahHari(_senin, 6);
+  });
+
+  List<Widget> _mingguan(List<Sunnah> d) {
+    final adaRawatib = p.sunnah.any((s) => s.nama == 'Rawatib');
+    final ujung = tambahHari(_senin, 6);
+    final kini = p.semuaSunnah[kunciTanggal(_h)] ?? const <int>{};
+    final raw = jumlahRawatib(p, _h);
+    final n = d.where((s) => kini.contains(s.id)).length + (adaRawatib && raw > 0 ? 1 : 0);
+    final sebut = sebutHari(_h, p.hariIni);
+    final tanggal = tanggalPendek(_h);
+    return [
+      Row(
+        children: [
+          IconButton(
+            tooltip: 'Minggu sebelumnya',
+            onPressed: () => _geser(-1),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Expanded(
+            child: Text(
+              _senin.month == ujung.month
+                  ? '${_senin.day} sampai ${tanggalPendek(ujung)}'
+                  : '${tanggalPendek(_senin)} sampai ${tanggalPendek(ujung)}',
+              textAlign: TextAlign.center,
+              style: judul(20),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Minggu berikutnya',
+            onPressed: ujung.isBefore(p.hariIni) ? () => _geser(1) : null,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 68,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final nama in [...d.map((s) => s.nama), if (adaRawatib) 'Rawatib'])
+                  Container(
+                    height: 30,
+                    margin: const EdgeInsets.only(bottom: 4),
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(nama, style: isi(14, tebal: 600)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          for (var i = 0; i < 7; i++) ...[
+            const SizedBox(width: 5),
+            Expanded(child: _kolom(tambahHari(_senin, i), d, adaRawatib)),
+          ],
+        ],
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 16,
+        runSpacing: 6,
+        children: [
+          for (final (w, t) in const [
+            (Warna.hijauTua, 'Dikerjakan'),
+            (_kosong, 'Kosong'),
+            (Colors.white, 'Belum harinya'),
+          ])
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 18,
+                  height: 12,
+                  decoration: BoxDecoration(color: w, borderRadius: BorderRadius.circular(4)),
+                ),
+                const SizedBox(width: 6),
+                Text(t, style: isi(13, warna: Warna.teksRedup)),
+              ],
+            ),
+        ],
+      ),
+      const SizedBox(height: 18),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              sebut == 'Hari ini' || sebut == 'Kemarin' ? '$sebut, $tanggal' : sebut,
+              style: isi(17, tebal: 700),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            n == 0 ? 'Belum ada' : '$n dari ${d.length + (adaRawatib ? 1 : 0)} sunnah',
+            style: isi(15, tebal: 700),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Kartu([
+        for (final s in d)
+          BarisCentang(
+            s.nama,
+            kini.contains(s.id),
+            () => p.catatSunnah(s.id, hari: _h),
+            ket: ketSunnah[s.nama] ?? '',
+          ),
+        if (adaRawatib)
+          BarisMenu('Rawatib', '$raw dari 5 waktu', () => buka(context, LayarRawatib(p, hari: _h))),
+      ]),
+    ];
+  }
+
+  static const _kosong = Color(0xFFC3D3C9);
+
+  Widget _kolom(DateTime h, List<Sunnah> d, bool adaRawatib) {
+    final nanti = h.isAfter(p.hariIni);
+    final ada = p.semuaSunnah[kunciTanggal(h)] ?? const <int>{};
+    final raw = adaRawatib && !nanti ? jumlahRawatib(p, h) : 0;
+    final n = d.where((s) => ada.contains(s.id)).length + (raw > 0 ? 1 : 0);
+    Widget blok(bool sudah, [String teks = '']) => Container(
+      height: 30,
+      margin: const EdgeInsets.only(bottom: 4),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: nanti
+            ? Colors.white
+            : sudah
+            ? Warna.hijauTua
+            : _kosong,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(teks, style: isi(13, tebal: 700, warna: Colors.white)),
+    );
+    return Semantics(
+      button: !nanti,
+      selected: h == _h,
+      label: '${tanggalPanjang(h)}, ${nanti ? 'belum harinya' : '$n sunnah'}',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: nanti ? null : () => setState(() => _h = h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final s in d) blok(ada.contains(s.id)),
+            if (adaRawatib) blok(raw > 0, raw > 0 ? '$raw' : ''),
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              decoration: BoxDecoration(
+                color: h == _h ? Warna.kuning : null,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(namaHariPendek[h.weekday - 1], style: isi(13)),
+                  ),
+                  Text('${h.day}', style: isi(16, tebal: 700)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
-  Widget build(BuildContext context) => Halaman(p, 'Sholat sunnah', (context) {
+  Widget build(BuildContext context) => Halaman(p, 'Kalender sunnah', (context) {
     final d = p.sunnah.where((s) => s.nama != 'Rawatib').toList();
     final s = d.where((s) => s.id == _id).firstOrNull ?? d.firstOrNull;
     final (a, b, _, _) = rentang(_bulan, p.hariIni);
     final hari = hariDi(a, b).toList();
     bool ada(DateTime h) => p.semuaSunnah[kunciTanggal(h)]?.contains(s?.id) ?? false;
     return [
+      if (p.sunnah.isNotEmpty) ..._mingguan(d),
       if (s != null) ...[
+        const SubJudul('Sebulan'),
         Pilihanku(
           d,
           (x) => x.nama,
