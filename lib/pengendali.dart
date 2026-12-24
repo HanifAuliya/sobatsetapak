@@ -2,17 +2,37 @@ import 'package:flutter/foundation.dart';
 
 import 'data/alarm_android.dart';
 import 'data/basis_data.dart';
+import 'data/diri.dart';
+import 'data/evaluasi.dart';
 import 'data/jadwal.dart';
 import 'data/kebiasaan.dart';
+import 'data/pengingat.dart';
+import 'data/uang.dart';
 
-/// Keadaan layar Sholat. Setiap perubahan disimpan dulu, lalu alarm disusun ulang.
+/// Keadaan seluruh aplikasi. Setiap perubahan disimpan dulu, lalu alarm disusun ulang.
 class Pengendali extends ChangeNotifier {
   Pengendali(this.db, this.android, {DateTime Function()? jamSekarang})
-    : sekarang = jamSekarang ?? DateTime.now;
+    : sekarang = jamSekarang ?? DateTime.now {
+    // Layar cukup mendengarkan satu pengendali. Pengingat ikut disusun ulang.
+    for (final x in [uang, diri]) {
+      x.addListener(_berubah);
+    }
+  }
 
   final BasisData db;
   final AlarmAndroid android;
   final DateTime Function() sekarang;
+
+  late final uang = Uang(db, sekarang);
+  late final diri = Diri(db, sekarang);
+
+  /// Isi tabel pengaturan apa adanya.
+  Map<String, String> pengaturan = {};
+  Map<String, Set<int>> semuaSunnah = {};
+  Map<String, Set<int>> rawatib = {};
+  Map<String, Map<int, Hasil>> semuaHasil = {};
+  Map<int, int> qadha = {};
+  bool _memuat = false;
 
   Lokasi? lokasi;
   Map<Waktu, AturAlarm> atur = {};
@@ -55,17 +75,91 @@ class Pengendali extends ChangeNotifier {
       if (dipilih == _hariTerakhir) dipilih = hariIni;
       _hariTerakhir = hariIni;
     }
-    nama = await db.nama();
+    pengaturan = await db.pengaturan();
+    nama = pengaturan['nama'];
+    _memuat = true;
+    await uang.muat();
+    await diri.muat();
+    _memuat = false;
+    semuaSunnah = await db.semuaSunnah();
+    rawatib = await db.semuaRawatib();
+    semuaHasil = await db.semuaHasil();
+    qadha = {for (final b in await db.semua('qadha')) b['waktu']! as int: b['jumlah']! as int};
     kebiasaan = await db.kebiasaan();
     hasil = await db.hasilHari(kunciTanggal(hariIni));
     lokasi = await db.lokasi();
     atur = await db.aturAlarm();
-    catatan = await db.sholat(tambahHari(hariIni, -6), tambahHari(hariIni, 1));
+    catatan = await db.sholat(DateTime(2000), tambahHari(hariIni, 1));
     sunnah = await db.sunnah();
     sunnahHariIni = await db.sunnahTercatat(_kunci);
     izin = await android.izin();
     namaAzan = await android.namaAzan();
     await _pasang();
+    notifyListeners();
+  }
+
+  Future<void> _berubah() async {
+    if (_memuat) return;
+    notifyListeners();
+    await _pasang();
+  }
+
+  Catatan get catatanSemua => Catatan(
+    sholat: catatan,
+    rawatib: rawatib,
+    kebiasaan: kebiasaan,
+    hasil: semuaHasil,
+    uang: uang,
+    diri: diri,
+  );
+
+  Set<Pengingat> get pengingatAktif => {
+    for (final x in Pengingat.values)
+      if (pengaturan['ingat_${x.name}'] != '0') x,
+  };
+
+  Future<void> aturPengingat(Pengingat x, bool aktif) async {
+    await simpanPengaturan('ingat_${x.name}', aktif ? null : '0');
+    await _pasang();
+  }
+
+  Future<void> simpanPengaturan(String kunci, String? isi) async {
+    await db.simpanPengaturan(kunci, isi);
+    isi == null ? pengaturan.remove(kunci) : pengaturan[kunci] = isi;
+    notifyListeners();
+  }
+
+  Future<void> catatRawatib(DateTime h, int bagian) async {
+    final t = kunciTanggal(h);
+    final s = rawatib[t] ??= {};
+    final b = {'tanggal': t, 'bagian': bagian};
+    if (s.remove(bagian)) {
+      await db.hapus('rawatib', b);
+    } else {
+      s.add(bagian);
+      await db.taruh('rawatib', b);
+    }
+    // Centang Rawatib di layar Sholat mengikuti rinciannya.
+    final id = sunnah.where((x) => x.nama == 'Rawatib').firstOrNull?.id;
+    if (id != null) await _tulisSunnah(h, id, s.isNotEmpty);
+    notifyListeners();
+  }
+
+  Future<void> ubahQadha(Waktu w, int n) async {
+    qadha[w.index] = n;
+    await db.taruh('qadha', {'waktu': w.index, 'jumlah': n});
+    notifyListeners();
+  }
+
+  /// Mengganti daftar sunnah yang dilacak. Catatan sunnah yang dimatikan tetap tersimpan.
+  Future<void> aturSunnah(String nama, bool aktif) async {
+    final ada = (await db.semua('sunnah')).where((b) => b['nama'] == nama).firstOrNull;
+    if (ada != null) {
+      await db.ubah('sunnah', ada['id']! as int, {'aktif': aktif ? 1 : 0});
+    } else if (aktif) {
+      await db.taruh('sunnah', {'nama': nama});
+    }
+    sunnah = await db.sunnah();
     notifyListeners();
   }
 
@@ -75,7 +169,7 @@ class Pengendali extends ChangeNotifier {
   ];
 
   Future<void> simpanNama(String n) async {
-    await db.simpanNama(n);
+    await simpanPengaturan('nama', n);
     nama = n;
     notifyListeners();
   }
@@ -88,23 +182,34 @@ class Pengendali extends ChangeNotifier {
   }
 
   Future<void> catatKebiasaan(DateTime h, Kebiasaan k, Hasil? x) async {
-    await db.catatKebiasaan(kunciTanggal(h), k.id!, x);
+    final t = kunciTanggal(h);
+    await db.catatKebiasaan(t, k.id!, x);
+    final s = semuaHasil[t] ??= {};
+    x == null ? s.remove(k.id) : s[k.id!] = x;
     if (h == hariIni) x == null ? hasil.remove(k.id) : hasil[k.id!] = x;
     notifyListeners();
     await _pasang();
   }
 
   Future<void> _pasang() async {
-    await android.pasang(
-      susunAlarm(
+    final aktif = pengingatAktif;
+    await android.pasang([
+      ...susunAlarm(
         kini: sekarang(),
         lokasi: lokasi,
         atur: atur,
         tercatat: catatan.keys.toSet(),
-        kebiasaan: kebiasaan,
+        kebiasaan: aktif.contains(Pengingat.kebiasaan) ? kebiasaan : const [],
         kebiasaanSelesai: hasil.keys.toSet(),
       ),
-    );
+      ...susunPengingat(
+        kini: sekarang(),
+        aktif: aktif,
+        uang: uang,
+        diri: diri,
+        adaSunnahHariIni: semuaSunnah[kunciTanggal(hariIni)]?.isNotEmpty ?? false,
+      ),
+    ]);
   }
 
   Future<void> pilihHari(DateTime h) async {
@@ -122,11 +227,19 @@ class Pengendali extends ChangeNotifier {
     await _pasang();
   }
 
-  Future<void> catatSunnah(int id) async {
-    final sudah = !sunnahHariIni.contains(id);
-    await db.catatSunnah(_kunci, id, sudah);
-    sudah ? sunnahHariIni.add(id) : sunnahHariIni.remove(id);
+  Future<void> catatSunnah(int id, {DateTime? hari}) async {
+    final h = hari ?? dipilih;
+    await _tulisSunnah(h, id, !(semuaSunnah[kunciTanggal(h)]?.contains(id) ?? false));
     notifyListeners();
+    await _pasang();
+  }
+
+  Future<void> _tulisSunnah(DateTime h, int id, bool sudah) async {
+    final t = kunciTanggal(h);
+    await db.catatSunnah(t, id, sudah);
+    final s = semuaSunnah[t] ??= {};
+    sudah ? s.add(id) : s.remove(id);
+    if (h == dipilih) sunnahHariIni = {...s};
   }
 
   Future<void> simpanLokasi(Lokasi l) async {

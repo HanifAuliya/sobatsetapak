@@ -25,6 +25,7 @@ class Kebiasaan {
     this.ringan = '',
     this.ingatkan = true,
     this.aktif = true,
+    this.impian,
   });
 
   final int? id;
@@ -46,6 +47,9 @@ class Kebiasaan {
 
   /// False berarti sedang berhenti dulu. Catatannya tetap ada.
   final bool aktif;
+
+  /// Id impian yang didukung kebiasaan ini.
+  final int? impian;
 
   bool pada(DateTime h) => hari & (1 << (h.weekday - 1)) != 0;
 
@@ -83,6 +87,7 @@ class Kebiasaan {
     'ringan': ringan,
     'ingatkan': ingatkan ? 1 : 0,
     'aktif': aktif ? 1 : 0,
+    'impian_id': impian,
   };
 
   static Kebiasaan dari(Map<String, Object?> b) => Kebiasaan(
@@ -97,6 +102,7 @@ class Kebiasaan {
     ringan: b['ringan']! as String,
     ingatkan: b['ingatkan'] == 1,
     aktif: b['aktif'] == 1,
+    impian: b['impian_id'] as int?,
   );
 }
 

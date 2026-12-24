@@ -58,7 +58,8 @@ class BasisData {
         menit INTEGER,
         ringan TEXT NOT NULL,
         ingatkan INTEGER NOT NULL,
-        aktif INTEGER NOT NULL
+        aktif INTEGER NOT NULL,
+        impian_id INTEGER REFERENCES impian(id)
       )''');
     await db.execute('''
       CREATE TABLE kebiasaan_catatan (
@@ -68,7 +69,52 @@ class BasisData {
         ringan INTEGER NOT NULL,
         PRIMARY KEY (tanggal, kebiasaan_id)
       )''');
+    for (final t in _tabelVersi2) {
+      await db.execute('CREATE TABLE $t');
+    }
+    for (final n in ['Tunai', 'Bank', 'E-wallet']) {
+      await db.insert('dompet', {'nama': n});
+    }
   }
+
+  static const _tabelVersi2 = [
+    'rawatib (tanggal TEXT NOT NULL, bagian INTEGER NOT NULL, PRIMARY KEY (tanggal, bagian))',
+    'qadha (waktu INTEGER PRIMARY KEY, jumlah INTEGER NOT NULL)',
+    '''impian (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, alasan TEXT NOT NULL DEFAULT '',
+      biaya INTEGER NOT NULL DEFAULT 0, target TEXT, setoran INTEGER NOT NULL DEFAULT 0,
+      utama INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'aktif' CHECK (status IN ('aktif','nanti','tercapai')))''',
+    '''tahapan (id INTEGER PRIMARY KEY AUTOINCREMENT, impian_id INTEGER NOT NULL REFERENCES impian(id),
+      nama TEXT NOT NULL, selesai INTEGER NOT NULL DEFAULT 0)''',
+    '''kegiatan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, tanggal TEXT NOT NULL,
+      menit INTEGER, selesai INTEGER NOT NULL DEFAULT 0)''',
+    'dompet (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, awal INTEGER NOT NULL DEFAULT 0)',
+    '''transaksi (id INTEGER PRIMARY KEY AUTOINCREMENT, pada INTEGER NOT NULL, jenis TEXT NOT NULL,
+      jumlah INTEGER NOT NULL, kategori TEXT NOT NULL, catatan TEXT NOT NULL DEFAULT '',
+      pos INTEGER, bagi TEXT, dompet_id INTEGER NOT NULL REFERENCES dompet(id),
+      ke_dompet_id INTEGER, impian_id INTEGER, tetap_id INTEGER, talangan_id INTEGER)''',
+    '''tetap (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, jumlah INTEGER NOT NULL,
+      tanggal INTEGER NOT NULL, ingat INTEGER NOT NULL DEFAULT 3, mulai TEXT NOT NULL)''',
+    '''talangan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, jumlah INTEGER NOT NULL,
+      untuk TEXT NOT NULL DEFAULT '', tanggal TEXT NOT NULL, lunas TEXT)''',
+    '''belanja (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, perkiraan INTEGER NOT NULL,
+      harga INTEGER, jadi INTEGER NOT NULL DEFAULT 1, tunda INTEGER)''',
+    '''gerakan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, satuan TEXT NOT NULL,
+      target INTEGER NOT NULL, babak INTEGER NOT NULL DEFAULT 2, aktif INTEGER NOT NULL DEFAULT 1)''',
+    '''latihan (id INTEGER PRIMARY KEY AUTOINCREMENT, tanggal TEXT NOT NULL, gerakan_id INTEGER,
+      jumlah INTEGER NOT NULL, terbaik INTEGER NOT NULL, ringan INTEGER NOT NULL DEFAULT 0)''',
+    'libur (tanggal TEXT PRIMARY KEY)',
+    'berat (tanggal TEXT PRIMARY KEY, gram INTEGER NOT NULL)',
+    'curah (tanggal TEXT PRIMARY KEY, suasana INTEGER NOT NULL, isi TEXT NOT NULL)',
+    'fokus (bulan TEXT PRIMARY KEY, isi TEXT NOT NULL)',
+  ];
+
+  /// Urutannya dipakai saat memulihkan cadangan.
+  static const tabel = [
+    'pengaturan', 'sholat_wajib', 'atur_alarm', 'sunnah', 'sunnah_catatan', 'rawatib', 'qadha', //
+    'impian', 'tahapan', 'kebiasaan', 'kebiasaan_catatan', 'kegiatan', 'dompet', 'transaksi', //
+    'tetap', 'talangan', 'belanja', 'gerakan', 'latihan', 'libur', 'berat', 'curah', 'fokus',
+  ];
 
   static Future<void> _versi1(Database db) async {
     await db.execute('CREATE TABLE pengaturan (kunci TEXT PRIMARY KEY, isi TEXT NOT NULL)');
@@ -107,15 +153,71 @@ class BasisData {
 
   Future<void> tutup() => _db.close();
 
-  Future<String?> nama() async {
-    final b = await _db.query('pengaturan', where: "kunci = 'nama'");
-    return b.isEmpty ? null : b.first['isi']! as String;
+  Future<Map<String, String>> pengaturan() async => {
+    for (final b in await _db.query('pengaturan')) b['kunci']! as String: b['isi']! as String,
+  };
+
+  /// Isi null menghapus pengaturannya.
+  Future<void> simpanPengaturan(String kunci, String? isi) async {
+    if (isi == null) {
+      await _db.delete('pengaturan', where: 'kunci = ?', whereArgs: [kunci]);
+    } else {
+      await taruh('pengaturan', {'kunci': kunci, 'isi': isi});
+    }
   }
 
-  Future<void> simpanNama(String n) => _db.insert('pengaturan', {
-    'kunci': 'nama',
-    'isi': n,
-  }, conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<List<Map<String, Object?>>> semua(String tabel, {String? urut}) =>
+      _db.query(tabel, orderBy: urut);
+
+  /// Menambah baris, atau mengganti yang kuncinya sama.
+  Future<int> taruh(String tabel, Map<String, Object?> b) =>
+      _db.insert(tabel, b, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> ubah(String tabel, int id, Map<String, Object?> b) =>
+      _db.update(tabel, b, where: 'id = ?', whereArgs: [id]);
+
+  Future<void> hapus(String tabel, Map<String, Object> syarat) => _db.delete(
+    tabel,
+    where: syarat.keys.map((k) => '$k = ?').join(' AND '),
+    whereArgs: syarat.values.toList(),
+  );
+
+  /// Beberapa perubahan yang harus jadi semua atau tidak sama sekali.
+  Future<T> sekaligus<T>(Future<T> Function(BasisDataTransaksi t) f) =>
+      _db.transaction((t) => f(BasisDataTransaksi(t)));
+
+  Future<Map<String, Object?>> ekspor() async => {
+    'versi': 2,
+    'tabel': {for (final t in tabel) t: await _db.query(t)},
+  };
+
+  /// Mengganti seluruh isi. Kalau ada yang gagal, data lama tetap utuh.
+  Future<void> impor(Map<String, Object?> data) async {
+    if (data['versi'] != 2) throw const FormatException('Versi cadangan tidak dikenal');
+    final isi = (data['tabel']! as Map).cast<String, Object?>();
+    await _db.transaction((t) async {
+      for (final n in tabel.reversed) {
+        await t.delete(n);
+      }
+      for (final n in tabel) {
+        for (final b in (isi[n] as List? ?? const [])) {
+          await t.insert(n, (b as Map).cast<String, Object?>());
+        }
+      }
+    });
+  }
+
+  Future<void> kosongkan() => _db.transaction((t) async {
+    for (final n in tabel.reversed) {
+      await t.delete(n);
+    }
+    for (final n in ['Rawatib', 'Dhuha', 'Witir']) {
+      await t.insert('sunnah', {'nama': n});
+    }
+    for (final n in ['Tunai', 'Bank', 'E-wallet']) {
+      await t.insert('dompet', {'nama': n});
+    }
+  });
 
   Future<List<Kebiasaan>> kebiasaan() async => [
     for (final b in await _db.query('kebiasaan', orderBy: 'id')) Kebiasaan.dari(b),
@@ -247,6 +349,29 @@ class BasisData {
       Sunnah(b['id']! as int, b['nama']! as String),
   ];
 
+  Future<Map<String, Set<int>>> _perTanggal(String tabel, String kolom) async {
+    final h = <String, Set<int>>{};
+    for (final b in await _db.query(tabel)) {
+      (h[b['tanggal']! as String] ??= {}).add(b[kolom]! as int);
+    }
+    return h;
+  }
+
+  Future<Map<String, Set<int>>> semuaSunnah() => _perTanggal('sunnah_catatan', 'sunnah_id');
+  Future<Map<String, Set<int>>> semuaRawatib() => _perTanggal('rawatib', 'bagian');
+
+  /// Kunci luar: tanggal. Kunci dalam: id kebiasaan.
+  Future<Map<String, Map<int, Hasil>>> semuaHasil() async {
+    final h = <String, Map<int, Hasil>>{};
+    for (final b in await _db.query('kebiasaan_catatan')) {
+      (h[b['tanggal']! as String] ??= {})[b['kebiasaan_id']! as int] = Hasil(
+        b['nilai']! as int,
+        ringan: b['ringan'] == 1,
+      );
+    }
+    return h;
+  }
+
   Future<Set<int>> sunnahTercatat(String tanggal) async => {
     for (final b in await _db.query('sunnah_catatan', where: 'tanggal = ?', whereArgs: [tanggal]))
       b['sunnah_id']! as int,
@@ -266,4 +391,18 @@ class BasisData {
       );
     }
   }
+}
+
+/// Bagian [BasisData] yang boleh dipakai di dalam [BasisData.sekaligus].
+class BasisDataTransaksi {
+  BasisDataTransaksi(this._t);
+  final Transaction _t;
+
+  Future<int> taruh(String tabel, Map<String, Object?> b) => _t.insert(tabel, b);
+
+  Future<void> ubah(String tabel, int id, Map<String, Object?> b) =>
+      _t.update(tabel, b, where: 'id = ?', whereArgs: [id]);
+
+  Future<void> hapus(String tabel, String kolom, Object nilai) =>
+      _t.delete(tabel, where: '$kolom = ?', whereArgs: [nilai]);
 }
