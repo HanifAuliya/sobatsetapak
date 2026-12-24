@@ -35,7 +35,9 @@ android {
             // Sengaja tanpa tanda tangan. Kunci tetapnya disimpan di luar repo
             // dan dipakai setelah APK jadi, lihat docs/membuat-apk.md.
             signingConfig = null
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Pengecilan kode membuat pembaca nota (ML Kit) berhenti bekerja.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

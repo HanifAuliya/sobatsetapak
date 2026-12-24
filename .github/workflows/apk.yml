@@ -10,6 +10,27 @@ concurrency:
   group: apk-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  perubahan:
+    runs-on: ubuntu-latest
+    outputs:
+      alarm: ${{ steps.cek.outputs.alarm }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Uji alarm lama, jadi hanya jalan kalau kode yang berhubungan dengan alarm berubah.
+      - id: cek
+        env:
+          DARI: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          alarm=true
+          if [ -n "$DARI" ] && git cat-file -e "$DARI^{commit}" 2>/dev/null &&
+            git diff --quiet "$DARI" HEAD -- android/app/src lib/data/alarm_android.dart \
+              lib/data/jadwal.dart lib/data/pengingat.dart lib/pengendali.dart \
+              pubspec.yaml pubspec.lock tool/uji_alarm.sh; then
+            alarm=false
+          fi
+          echo "alarm=$alarm" >> "$GITHUB_OUTPUT"
   uji:
     runs-on: ubuntu-latest
     env:
@@ -47,6 +68,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
   alarm:
+    needs: perubahan
+    if: needs.perubahan.outputs.alarm == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -22,6 +22,7 @@ class Pemandangan extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
+                flex: 9,
                 child: FittedBox(
                   alignment: Alignment.topLeft,
                   fit: BoxFit.scaleDown,
@@ -53,6 +54,8 @@ class Pemandangan extends StatelessWidget {
                   ),
                 ),
               ),
+              // Supaya judulnya tidak turun sampai ke bukit di layar pendek.
+              const Spacer(flex: 11),
               ...bawah,
               const SizedBox(height: 14),
               Text(
