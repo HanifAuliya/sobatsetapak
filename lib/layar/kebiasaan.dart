@@ -306,6 +306,7 @@ class _FormKebiasaanState extends State<FormKebiasaan> {
         ingatkan: _ingatkan,
         aktif: _k?.aktif ?? true,
         impian: _impian,
+        belajar: _k?.belajar ?? false,
       ),
     );
     if (mounted) Navigator.pop(context);

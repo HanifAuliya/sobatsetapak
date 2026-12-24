@@ -59,7 +59,8 @@ class BasisData {
         ringan TEXT NOT NULL,
         ingatkan INTEGER NOT NULL,
         aktif INTEGER NOT NULL,
-        impian_id INTEGER REFERENCES impian(id)
+        impian_id INTEGER REFERENCES impian(id),
+        belajar INTEGER NOT NULL DEFAULT 0
       )''');
     await db.execute('''
       CREATE TABLE kebiasaan_catatan (
@@ -106,7 +107,7 @@ class BasisData {
     'libur (tanggal TEXT PRIMARY KEY)',
     'berat (tanggal TEXT PRIMARY KEY, gram INTEGER NOT NULL)',
     '''curah (tanggal TEXT PRIMARY KEY, suasana INTEGER NOT NULL, isi TEXT NOT NULL,
-      semat INTEGER NOT NULL DEFAULT 0)''',
+      semat INTEGER NOT NULL DEFAULT 0, semat_sampai TEXT)''',
     'fokus (bulan TEXT PRIMARY KEY, isi TEXT NOT NULL)',
   ];
 

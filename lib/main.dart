@@ -5,14 +5,39 @@ import 'data/basis_data.dart';
 import 'layar/awal.dart';
 import 'layar/beranda.dart';
 import 'layar/kunci.dart';
+import 'layar/pembuka.dart';
 import 'pengendali.dart';
 import 'tema.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final p = Pengendali(await BasisData.buka(), AlarmAndroid());
-  await p.muat();
-  runApp(Aplikasi(p));
+  runApp(const Mulai());
+}
+
+/// Layar muat dulu, lalu aplikasinya begitu data siap.
+class Mulai extends StatefulWidget {
+  const Mulai({super.key});
+
+  @override
+  State<Mulai> createState() => _MulaiState();
+}
+
+class _MulaiState extends State<Mulai> {
+  Pengendali? _p;
+
+  Future<void> _muat() async {
+    // Paling sebentar segini, supaya layar muatnya tidak cuma berkedip.
+    final sebentar = Future<void>.delayed(const Duration(milliseconds: 1200));
+    final p = Pengendali(await BasisData.buka(), AlarmAndroid());
+    await p.muat();
+    await sebentar;
+    if (mounted) setState(() => _p = p);
+  }
+
+  @override
+  Widget build(BuildContext context) => _p == null
+      ? MaterialApp(debugShowCheckedModeBanner: false, theme: tema(), home: LayarMuat(_muat))
+      : Aplikasi(_p!);
 }
 
 class Aplikasi extends StatelessWidget {

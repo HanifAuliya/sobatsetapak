@@ -5,6 +5,7 @@ import '../data/jadwal.dart';
 import '../data/kebiasaan.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'belajar.dart';
 import 'kebiasaan.dart';
 import 'lembar.dart';
 import 'sholat.dart';
@@ -143,19 +144,7 @@ class TambahJadwal extends StatelessWidget {
       BarisMenu(
         'Jadwal belajar',
         'Diulang di hari yang kamu pilih, dengan penghitung waktu',
-        () => ganti(
-          (n) => bukaFormKebiasaan(
-            n.context,
-            p,
-            contoh: const Kebiasaan(
-              nama: 'Belajar',
-              ukuran: Ukuran.durasi,
-              target: 30,
-              satuan: 'menit',
-              ringan: 'Baca 1 halaman',
-            ),
-          ),
-        ),
+        () => ganti((n) => bukaLembar<void>(n.context, 'Tambah jadwal belajar', TambahBelajar(p))),
       ),
       BarisMenu(
         'Kegiatan sekali',

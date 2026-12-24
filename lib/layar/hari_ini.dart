@@ -6,9 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import '../data/diri.dart';
 import '../data/jadwal.dart';
 import '../data/kebiasaan.dart';
+import '../data/uang.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'belajar.dart';
+import 'catat_uang.dart';
+import 'catatan.dart';
 import 'curah.dart';
+import 'impian.dart';
 import 'izin.dart';
 import 'kebiasaan.dart';
 import 'latihan.dart';
@@ -18,6 +23,21 @@ import 'minggu.dart';
 import 'profil.dart';
 import 'sholat.dart';
 import 'umum.dart';
+
+/// Bagian halaman utama yang bisa dimatikan. Namanya dipakai di pengaturan `beranda_mati`.
+enum BagianUtama {
+  catatan('Catatanku', 'Tulisan yang kamu sematkan'),
+  uang('Uang hari ini', 'Sisa aman dan pengeluaran terbesar'),
+  jadwal('Jadwalmu', 'Sholat, kebiasaan, dan kegiatan'),
+  belajar('Jadwal belajar', 'Tiga sesi terdekat'),
+  impian('Impian utama', 'Kemajuan tabungannya');
+
+  const BagianUtama(this.nama, this.ket);
+  final String nama, ket;
+}
+
+Set<String> bagianMati(Pengendali p) =>
+    (p.pengaturan['beranda_mati'] ?? '').split(',').where((s) => s.isNotEmpty).toSet();
 
 class LayarHariIni extends StatefulWidget {
   const LayarHariIni(this.p, {super.key});
@@ -82,6 +102,8 @@ class _LayarHariIniState extends State<LayarHariIni> {
             (p.diri.curah.containsKey(tgl) ? 1 : 0);
         final total = 6 + p.kebiasaanHariIni.length + kegiatan.length + (_adaLatihan ? 1 : 0);
         final nama = p.nama ?? '';
+        final mati = bagianMati(p);
+        bool nyala(BagianUtama b) => !mati.contains(b.name);
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -127,33 +149,149 @@ class _LayarHariIniState extends State<LayarHariIni> {
               Sambutan(() => bukaLembar<void>(context, 'Lokasi', PilihLokasi(p)))
             else
               _Puncak(selesai, total),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(child: Text('Jadwalmu', style: isi(17, tebal: 700))),
-                TextButton(
-                  onPressed: () => buka(context, LayarMinggu(p)),
-                  child: Text('Minggu ini', style: isi(15, tebal: 700)),
+            if (nyala(BagianUtama.catatan)) ..._catatan(),
+            if (nyala(BagianUtama.uang)) ..._uang(),
+            if (nyala(BagianUtama.jadwal)) ...[
+              _Judul('Jadwalmu', [
+                ('Minggu ini', false, () => buka(context, LayarMinggu(p))),
+                (
+                  'Tambah',
+                  true,
+                  () => bukaLembar<void>(context, 'Tambah ke jadwal', TambahJadwal(p, h)),
                 ),
-                TextButton.icon(
-                  onPressed: () =>
-                      bukaLembar<void>(context, 'Tambah ke jadwal', TambahJadwal(p, h)),
-                  icon: const Icon(Icons.add, size: 20),
-                  label: Text('Tambah', style: isi(15, tebal: 700)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            if (baris.isEmpty)
-              Text(
-                'Pilih lokasi dulu supaya jadwal sholatnya muncul.',
-                style: isi(15, warna: Warna.teksRedup),
-              )
-            else
+              ]),
               Kartu([for (final b in baris) b.$2]),
+            ],
+            if (nyala(BagianUtama.belajar)) ..._belajar(),
+            if (nyala(BagianUtama.impian) && p.diri.utama != null) _impian(p.diri.utama!),
+            const SizedBox(height: 18),
+            TombolBesar(
+              'Atur isi halaman ini',
+              utama: false,
+              tap: () => bukaLembar<void>(context, 'Isi halaman Hari ini', AturBeranda(p)),
+            ),
           ],
         );
       },
+    ),
+  );
+
+  List<Widget> _catatan() {
+    final semat = p.diri.disematkan;
+    return [
+      _Judul('Catatanku', [
+        ('Semua', false, () => buka(context, LayarCurah(p))),
+        ('Tulis', true, () => buka(context, TulisCurah(p))),
+      ]),
+      if (semat.isEmpty)
+        Kotak(
+          Text(
+            'Buka salah satu tulisanmu, lalu sematkan supaya terlihat di sini.',
+            style: isi(15, warna: Warna.teksRedup),
+          ),
+        ),
+      for (final (i, c) in semat.indexed) ...[
+        if (i > 0) const SizedBox(height: 10),
+        KartuCatatan(c, besar: true, tap: () => buka(context, BukaCatatan(p, c.tanggal))),
+      ],
+    ];
+  }
+
+  List<Widget> _uang() {
+    final u = p.uang;
+    final keluar = u.antara(p.hariIni, p.hariIni).where((t) => t.pengeluaran).toList()
+      ..sort((a, b) => b.jumlah.compareTo(a.jumlah));
+    final jumlah = keluar.fold<int>(0, (a, t) => a + t.jumlah);
+    final lewat = u.sisaAman < 0;
+    Widget angka(String nama, String nilai, TextStyle gaya, CrossAxisAlignment rata) => Column(
+      crossAxisAlignment: rata,
+      children: [
+        Text(nama, style: isi(14, warna: Warna.teksRedup)),
+        Text(nilai, style: gaya),
+      ],
+    );
+    return [
+      _Judul('Uang hari ini', [
+        ('Semua', false, () => buka(context, LayarTransaksi(p))),
+        ('Catat', true, () => buka(context, CatatKeluar(p))),
+      ]),
+      Kotak(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                if (u.adaJatah)
+                  angka(
+                    lewat ? 'Lewat dari jatah' : 'Sisa aman',
+                    rupiah(u.sisaAman.abs()),
+                    judul(30, tebal: 800),
+                    CrossAxisAlignment.start,
+                  ),
+                angka(
+                  'Sudah keluar',
+                  rupiah(jumlah),
+                  isi(18, tebal: 700),
+                  u.adaJatah ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                ),
+              ],
+            ),
+            if (u.adaJatah) ...[
+              const SizedBox(height: 12),
+              Batang(
+                u.jatahHarian == 0 ? 1 : u.terpakaiHariIni / u.jatahHarian,
+                lewat ? Warna.oranye : Warna.kuning,
+              ),
+            ],
+            const SizedBox(height: 6),
+            if (keluar.isEmpty)
+              Text('Belum ada pengeluaran hari ini.', style: isi(15, warna: Warna.teksRedup)),
+            for (final (i, t) in keluar.take(3).indexed) ...[
+              if (i > 0) const Divider(height: 1, color: Warna.garis),
+              barisTransaksi(context, p, t, tanpaHari: true),
+            ],
+            if (keluar.length > 3)
+              Text('${keluar.length - 3} pengeluaran lain', style: isi(14, warna: Warna.teksRedup)),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _belajar() => [
+    _Judul('Jadwal belajar', [
+      ('Tambah', true, () => bukaLembar<void>(context, 'Tambah jadwal belajar', TambahBelajar(p))),
+    ]),
+    DaftarBelajar(p),
+  ];
+
+  Widget _impian(Impian i) => Padding(
+    padding: const EdgeInsets.only(top: 18),
+    child: Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => buka(context, LayarSatuImpian(p, i.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Menuju ${i.nama}', style: isi(16, tebal: 700)),
+              Text(ringkasImpian(p, i), style: isi(14, warna: Warna.teksRedup)),
+              if (i.biaya > 0) ...[
+                const SizedBox(height: 10),
+                Batang(p.uang.tabungan(i.id) / i.biaya, const Color(0xFF3A8A70)),
+              ],
+            ],
+          ),
+        ),
+      ),
     ),
   );
 
@@ -264,6 +402,67 @@ class _LayarHariIniState extends State<LayarHariIni> {
             ]),
     );
   }
+}
+
+class _Judul extends StatelessWidget {
+  const _Judul(this.teks, this.aksi);
+  final String teks;
+
+  /// Nama, pakai tanda tambah atau tidak, dan yang dilakukan.
+  final List<(String, bool, VoidCallback)> aksi;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 18, bottom: 4),
+    child: Row(
+      children: [
+        Expanded(child: Text(teks, style: isi(17, tebal: 700))),
+        for (final (nama, tambah, tap) in aksi)
+          TextButton.icon(
+            onPressed: tap,
+            icon: tambah ? const Icon(Icons.add, size: 20) : null,
+            label: Text(nama, style: isi(15, tebal: 700)),
+          ),
+      ],
+    ),
+  );
+}
+
+class AturBeranda extends StatelessWidget {
+  const AturBeranda(this.p, {super.key});
+  final Pengendali p;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: p,
+    builder: (context, _) {
+      final mati = bagianMati(p);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Matikan yang tidak kamu perlukan.', style: isi(15, warna: Warna.teksRedup)),
+          const SizedBox(height: 12),
+          Kartu([
+            for (final b in BagianUtama.values)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(b.nama, style: isi(16, tebal: 700)),
+                subtitle: Text(b.ket, style: isi(14, warna: Warna.teksRedup)),
+                activeTrackColor: Warna.hijau,
+                value: !mati.contains(b.name),
+                onChanged: (v) {
+                  final m = {...mati};
+                  v ? m.remove(b.name) : m.add(b.name);
+                  p.simpanPengaturan('beranda_mati', m.isEmpty ? null : m.join(','));
+                },
+              ),
+          ]),
+          const SizedBox(height: 14),
+          TombolBesar('Selesai', tap: () => Navigator.pop(context)),
+        ],
+      );
+    },
+  );
 }
 
 class _Baris extends StatelessWidget {

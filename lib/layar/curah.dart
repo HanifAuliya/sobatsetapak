@@ -6,9 +6,9 @@ import '../data/diri.dart';
 import '../data/jadwal.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'catatan.dart';
 import 'impian.dart';
 import 'lembar.dart';
-import 'sholat.dart';
 import 'umum.dart';
 
 const _pertanyaan = [
@@ -19,7 +19,12 @@ const _pertanyaan = [
 ];
 
 const warnaSuasana = [
-  Warna.oranye, Color(0xFFF7B99F), Color(0xFFDFE8E1), Warna.hijauMuda, Warna.kuning, //
+  Warna.oranye, Color(0xFFF7B49C), Color(0xFFE3E9E4), Warna.hijauMuda, Warna.kuning, //
+];
+
+/// Versi lembutnya, untuk latar tulisan.
+const latarSuasana = [
+  Color(0xFFF9C6B1), Color(0xFFFBD9CB), Color(0xFFE3E9E4), Color(0xFFBFE3D6), Color(0xFFFFDE8F), //
 ];
 
 class Wajah extends StatelessWidget {
@@ -208,28 +213,19 @@ class _TulisCurahState extends State<TulisCurah> {
               _berubah = true;
               await _simpan();
               if (!context.mounted) return;
-              pesan(context, 'Sudah dikeluarkan. Selamat istirahat.');
+              if (_lama == null) {
+                final semat = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const _Selesai(),
+                );
+                if (!context.mounted) return;
+                final c = p.diri.curah[_tgl];
+                if (semat == true && c != null) await sematkanCatatan(context, p, c);
+                if (!context.mounted) return;
+              }
               Navigator.pop(context);
             },
           ),
-          if (_lama != null)
-            TextButton(
-              onPressed: () async {
-                if (!await yakin(
-                  context,
-                  'Hapus tulisan ini?',
-                  'Tulisan dan suasana hati di hari ini hilang.',
-                  'Hapus',
-                )) {
-                  return;
-                }
-                _tunda?.cancel();
-                _berubah = false;
-                await p.diri.hapusCurah(_tgl);
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: Text('Hapus tulisan', style: isi(15, tebal: 700)),
-            ),
         ],
       ),
     );
@@ -257,6 +253,9 @@ class _LayarCurahState extends State<LayarCurah> {
 
   void _tulis([String? t]) => buka(context, TulisCurah(p, tanggal: t));
 
+  void _buka(String t) =>
+      p.diri.curah.containsKey(t) ? buka<void>(context, BukaCatatan(p, t)) : _tulis(t);
+
   @override
   Widget build(BuildContext context) => Halaman(p, 'Tulisanku', (context) {
     final c = p.diri.curah;
@@ -267,7 +266,16 @@ class _LayarCurahState extends State<LayarCurah> {
         .toList();
     final h = p.hariIni;
     final lalu = c[kunciTanggal(DateTime(h.year, h.month - 1, h.day))];
+    final semat = p.diri.disematkan;
     return [
+      if (semat.isNotEmpty && q.isEmpty) ...[
+        const SubJudul('Tersemat di Hari ini'),
+        for (final x in semat) ...[
+          KartuCatatan(x, besar: true, tap: () => _buka(x.tanggal)),
+          const SizedBox(height: 10),
+        ],
+        const SizedBox(height: 4),
+      ],
       TombolBesar(
         c.containsKey(kunciTanggal(h)) ? 'Lanjutkan tulisan hari ini' : 'Tulis hari ini',
         tap: _tulis,
@@ -286,11 +294,11 @@ class _LayarCurahState extends State<LayarCurah> {
           final s = c[kunciTanggal(x)];
           return s == null ? null : Wajah(s.suasana);
         },
-        tap: (x) => _tulis(kunciTanggal(x)),
+        tap: (x) => _buka(kunciTanggal(x)),
       ),
       if (lalu != null && lalu.isi.isNotEmpty && q.isEmpty) ...[
         const SubJudul('Sebulan yang lalu'),
-        Kotak(Text(lalu.isi, style: isi(16)), warna: warnaSuasana[lalu.suasana]),
+        KartuCatatan(lalu, tap: () => _buka(lalu.tanggal)),
       ],
       const SizedBox(height: 18),
       Isian(_cari, petunjuk: 'Cari tulisan', ubah: (_) => setState(() {})),
@@ -298,18 +306,40 @@ class _LayarCurahState extends State<LayarCurah> {
       if (d.isEmpty)
         Keterangan(q.isEmpty ? 'Belum ada tulisan di bulan ini.' : 'Tidak ketemu.')
       else
-        Kartu([
-          for (final x in d)
-            BarisMenu(
-              tanggalPanjang(DateTime.parse(x.tanggal)),
-              x.isi.isEmpty
-                  ? namaSuasana[x.suasana]
-                  : x.isi.length > 90
-                  ? '${x.isi.substring(0, 90)}…'
-                  : x.isi,
-              () => _tulis(x.tanggal),
-            ),
-        ]),
+        DuaKolom([for (final x in d) KartuCatatan(x, tap: () => _buka(x.tanggal))]),
     ];
   });
+}
+
+class _Selesai extends StatelessWidget {
+  const _Selesai();
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: Warna.dasar,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Sudah dikeluarkan', style: judul(25)),
+          const SizedBox(height: 12),
+          Text(
+            'Tulisanmu tersimpan di HP ini. Selamat istirahat.',
+            style: isi(16, warna: Warna.teksRedup),
+          ),
+          const SizedBox(height: 20),
+          TombolBesar('Tutup', tap: () => Navigator.pop(context)),
+          const SizedBox(height: 8),
+          TombolBesar(
+            'Sematkan di Hari ini',
+            utama: false,
+            tap: () => Navigator.pop(context, true),
+          ),
+        ],
+      ),
+    ),
+  );
 }

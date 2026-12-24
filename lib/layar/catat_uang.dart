@@ -23,13 +23,13 @@ class PilihDompet extends StatelessWidget {
       Pilihanku<Dompet>(u.dompet, (d) => d.nama, aktif: (d) => d.id == kini, tap: (d) => tap(d.id));
 }
 
-Widget barisTransaksi(BuildContext c, Pengendali p, Transaksi t) {
+Widget barisTransaksi(BuildContext c, Pengendali p, Transaksi t, {bool tanpaHari = false}) {
   final d = p.uang.dompet.where((d) => d.id == t.dompet).firstOrNull?.nama ?? '';
   return BarisNilai(
     t.nama,
     '${t.menambah ? '+' : ''}${rupiah(t.jumlah)}',
     ket: [
-      sebutHari(t.pada, p.hariIni),
+      if (!tanpaHari) sebutHari(t.pada, p.hariIni),
       if (t.catatan.isNotEmpty) t.kategori,
       d.toLowerCase(),
     ].join(', '),

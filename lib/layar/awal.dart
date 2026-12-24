@@ -8,8 +8,8 @@ import '../tema.dart';
 import 'izin.dart';
 import 'latihan.dart';
 import 'lembar.dart';
-import 'logo.dart';
 import 'lokasi.dart';
+import 'pembuka.dart';
 import 'sholat.dart';
 import 'sholat_bulan.dart';
 import 'uang.dart';
@@ -383,26 +383,6 @@ class _Pembuka extends StatelessWidget {
   final VoidCallback mulai;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Warna.hijauTua,
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 40, 28, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Expanded(child: Center(child: LogoJejak(180))),
-            Text(
-              'Sobat\nSetapak',
-              style: judul(54, tebal: 800, warna: Colors.white).copyWith(height: 1),
-            ),
-            const SizedBox(height: 14),
-            Text('Langkah kecil, hidup terarah.', style: isi(19, warna: KartuHijau.redup)),
-            const SizedBox(height: 32),
-            TombolBesar('Mulai satu langkah', tap: mulai),
-          ],
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Pemandangan(bawah: [TombolBesar('Mulai satu langkah', tap: mulai)]);
 }

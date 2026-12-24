@@ -81,16 +81,27 @@ class Latihan {
 }
 
 class Curah {
-  const Curah(this.tanggal, this.suasana, this.isi, this.semat);
+  const Curah(this.tanggal, this.suasana, this.isi, {this.semat = Semat.tidak, this.sampai});
 
-  /// Tampil di halaman utama.
-  final bool semat;
+  final Semat semat;
+
+  /// Tanggal terakhir tersemat. Null berarti sampai dilepas.
+  final String? sampai;
   final String tanggal;
 
   /// 0 berat sampai 4 senang.
   final int suasana;
   final String isi;
+
+  static final _akhir = RegExp(r'(?<=[.!?])\s+|\n+');
+
+  /// Kalimat pertama, atau suasana hatinya kalau tidak ada tulisan.
+  String get kalimat => isi.isEmpty ? namaSuasana[suasana] : isi.split(_akhir).first;
+  String get lanjutan => isi.isEmpty ? '' : isi.substring(kalimat.length).trim();
 }
+
+/// Cara catatan tampil di halaman utama.
+enum Semat { tidak, kalimat, semua }
 
 const namaSuasana = ['Berat', 'Lelah', 'Biasa', 'Baik', 'Senang'];
 
@@ -179,7 +190,8 @@ class Diri extends ChangeNotifier {
           b['tanggal']! as String,
           b['suasana']! as int,
           b['isi']! as String,
-          b['semat'] == 1,
+          semat: Semat.values[b['semat']! as int],
+          sampai: b['semat_sampai'] as String?,
         ),
     };
     fokus = {for (final b in await db.semua('fokus')) b['bulan']! as String: b['isi']! as String};
@@ -323,23 +335,28 @@ class Diri extends ChangeNotifier {
   }
 
   Future<void> simpanCurah(String tanggal, int suasana, String isi) async {
-    await db.taruh('curah', {
-      'tanggal': tanggal,
-      'suasana': suasana,
-      'isi': isi,
-      'semat': curah[tanggal]?.semat ?? false ? 1 : 0,
-    });
-    await muat();
+    final c = curah[tanggal];
+    await _taruhCurah(
+      Curah(tanggal, suasana, isi, semat: c?.semat ?? Semat.tidak, sampai: c?.sampai),
+    );
   }
 
-  List<Curah> get disematkan => curah.values.where((c) => c.semat).toList();
+  List<Curah> get disematkan => curah.values
+      .where(
+        (c) => c.semat != Semat.tidak && (c.sampai == null || c.sampai!.compareTo(_hariIni) >= 0),
+      )
+      .toList();
 
-  Future<void> sematkan(Curah c, bool semat) async {
+  Future<void> sematkan(Curah c, Semat semat, {String? sampai}) =>
+      _taruhCurah(Curah(c.tanggal, c.suasana, c.isi, semat: semat, sampai: sampai));
+
+  Future<void> _taruhCurah(Curah c) async {
     await db.taruh('curah', {
       'tanggal': c.tanggal,
       'suasana': c.suasana,
       'isi': c.isi,
-      'semat': semat ? 1 : 0,
+      'semat': c.semat.index,
+      'semat_sampai': c.sampai,
     });
     await muat();
   }
