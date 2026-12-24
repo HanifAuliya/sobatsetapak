@@ -74,6 +74,7 @@ class _LayarSholatState extends State<LayarSholat> {
             Sambutan(_lokasi)
           else ...[
             if (p.izin?.lengkap == false) ...[PeringatanIzin(_izin), const SizedBox(height: 12)],
+            if (!p.alarmSholat) ...[AlarmMati(p), const SizedBox(height: 12)],
             _Berikutnya(p),
             const SizedBox(height: 18),
             Text('Sholat wajib', style: isi(17, tebal: 700)),
@@ -439,6 +440,31 @@ class Sambutan extends StatelessWidget {
         const SizedBox(height: 18),
         TombolBesar('Pilih lokasi', tap: tap),
       ],
+    ),
+  );
+}
+
+class AlarmMati extends StatelessWidget {
+  const AlarmMati(this.p, {super.key});
+  final Pengendali p;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Warna.oranye,
+    borderRadius: BorderRadius.circular(22),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => p.aturAlarmSholat(true),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Alarm sholat dimatikan', style: isi(16, tebal: 700)),
+            Text('Ketuk untuk menyalakan lagi.', style: isi(15)),
+          ],
+        ),
+      ),
     ),
   );
 }

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sobat_setapak/data/basis_data.dart';
 import 'package:sobat_setapak/data/diri.dart';
 import 'package:sobat_setapak/data/evaluasi.dart';
+import 'package:sobat_setapak/data/kebiasaan.dart';
 import 'package:sobat_setapak/data/pengingat.dart';
 import 'package:sobat_setapak/data/uang.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -221,6 +222,60 @@ void main() {
     await u.catat(keluar(20000, pos: 3, k: 'Infaq Jumat'));
     expect(isi(50003), '');
     expect(susun({}), isEmpty);
+  });
+
+  test('jam tenang dan batas sehari tidak menyentuh alarm sholat', () {
+    final kini = DateTime(2026, 12, 24, 9);
+    Map<String, Object> x(int jam, int kode, [String jenis = 'kebiasaan']) => {
+      'at': DateTime(2026, 12, 24, jam).millisecondsSinceEpoch,
+      'waktu': kode,
+      'jenis': jenis,
+    };
+    final semua = [
+      x(10, 50001), x(11, 101), x(12, 60001), x(13, 102), x(14, 50002), //
+      x(22, 103), x(23, 4, 'masuk'),
+    ];
+    List<int> kode(BatasPengingat b, {int terkirim = 0}) => [
+      for (final y in batasiPengingat(semua, b, kini: kini, terkirim: terkirim)) y['waktu']! as int,
+    ];
+    expect(kode(const BatasPengingat()), [101, 60001, 102, 50002, 4]);
+    expect(kode(const BatasPengingat(), terkirim: 3), [60001, 4]);
+    expect(kode(const BatasPengingat(), terkirim: 9), [4]);
+    expect(kode(const BatasPengingat(sehari: 0, dari: 0, sampai: 0)), hasLength(7));
+    const siang = BatasPengingat(dari: 600, sampai: 720);
+    expect(siang.tenang(DateTime(2026, 1, 1, 10)), isTrue);
+    expect(siang.tenang(DateTime(2026, 1, 1, 12)), isFalse);
+  });
+
+  test('hari yang bolong diajak versi ringan, kebiasaan baru tidak', () async {
+    final kini = DateTime(2026, 12, 24, 7);
+    final d = Diri(db, () => kini);
+    await d.muat();
+    const k = Kebiasaan(id: 1, nama: 'Belajar', ringan: 'Baca 1 halaman');
+    List<Map<String, Object>> susun(Map<String, Map<int, Hasil>> h) => susunPengingat(
+      kini: kini,
+      aktif: {Pengingat.bolong},
+      uang: u,
+      diri: d,
+      adaSunnahHariIni: true,
+      kebiasaan: const [k],
+      hasilKebiasaan: h,
+    );
+    expect(susun({}), isEmpty);
+    final x = susun({
+      '2026-12-20': {1: const Hasil(1)},
+    });
+    expect(x.map((y) => y['tanggal']), ['2026-12-24', '2026-12-25']);
+    expect((x.first['nama'], x.first['jam']), ('Kemarin Belajar bolong', '08.00'));
+    expect(x.first['isi'], contains('Baca 1 halaman'));
+    // Dikerjakan hari ini, jadi hari ini dan besok tidak perlu diingatkan.
+    expect(
+      susun({
+        '2026-12-20': {1: const Hasil(1)},
+        '2026-12-24': {1: const Hasil(1)},
+      }),
+      isEmpty,
+    );
   });
 
   test('format rupiah', () {

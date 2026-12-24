@@ -124,6 +124,23 @@ class Pengendali extends ChangeNotifier {
     await _pasang();
   }
 
+  /// Saklar untuk semua alarm sholat. Aturan tiap waktunya tetap tersimpan.
+  bool get alarmSholat => pengaturan['ingat_sholat'] != '0';
+
+  Future<void> aturAlarmSholat(bool nyala) async {
+    await simpanPengaturan('ingat_sholat', nyala ? null : '0');
+    await _pasang();
+  }
+
+  BatasPengingat get batasPengingat => BatasPengingat.baca(pengaturan);
+
+  Future<void> aturBatas(BatasPengingat b) async {
+    await simpanPengaturan('tenang_dari', '${b.dari}');
+    await simpanPengaturan('tenang_sampai', '${b.sampai}');
+    await simpanPengaturan('ingat_batas', '${b.sehari}');
+    await _pasang();
+  }
+
   Future<void> simpanPengaturan(String kunci, String? isi) async {
     await db.simpanPengaturan(kunci, isi);
     isi == null ? pengaturan.remove(kunci) : pengaturan[kunci] = isi;
@@ -226,24 +243,56 @@ class Pengendali extends ChangeNotifier {
   }
 
   Future<void> _pasang() async {
-    final aktif = pengingatAktif;
-    await android.pasang([
-      ...susunAlarm(
-        kini: sekarang(),
+    final aktif = pengingatAktif, kini = sekarang();
+    final semua = [
+      for (final x in susunAlarm(
+        kini: kini,
         lokasi: lokasi,
         atur: atur,
         tercatat: catatan.keys.toSet(),
         kebiasaan: aktif.contains(Pengingat.kebiasaan) ? kebiasaan : const [],
         kebiasaanSelesai: hasil.keys.toSet(),
-      ),
+      ))
+        if (alarmSholat || x['jenis'] == 'kebiasaan') x,
       ...susunPengingat(
-        kini: sekarang(),
+        kini: kini,
         aktif: aktif,
         uang: uang,
         diri: diri,
         adaSunnahHariIni: semuaSunnah[kunciTanggal(hariIni)]?.isNotEmpty ?? false,
+        kebiasaan: kebiasaan,
+        hasilKebiasaan: semuaHasil,
       ),
-    ]);
+    ];
+    final sudah = _terkirim(kini);
+    final jadi = batasiPengingat(semua, batasPengingat, kini: kini, terkirim: sudah.length);
+    await _ingatRencana(kini, sudah, jadi);
+    await android.pasang(jadi);
+  }
+
+  static const _kunciRencana = 'hitung_ingat';
+
+  /// Jam pengingat hari ini yang sudah lewat, dari rencana yang terakhir dipasang.
+  List<int> _terkirim(DateTime kini) {
+    final [tgl, ...jam] = (pengaturan[_kunciRencana] ?? '').split(',');
+    if (tgl != kunciTanggal(kini)) return const [];
+    return [
+      for (final j in jam.map(int.parse))
+        if (j <= kini.millisecondsSinceEpoch) j,
+    ];
+  }
+
+  Future<void> _ingatRencana(DateTime kini, List<int> sudah, List<Map<String, Object>> jadi) async {
+    final tgl = kunciTanggal(kini);
+    final jam = [
+      ...sudah,
+      for (final x in jadi)
+        if (x['jenis'] == 'kebiasaan' && x['tanggal'] == tgl) x['at']! as int,
+    ];
+    final isi = jam.isEmpty ? null : [tgl, ...jam].join(',');
+    if (isi == pengaturan[_kunciRencana]) return;
+    isi == null ? pengaturan.remove(_kunciRencana) : pengaturan[_kunciRencana] = isi;
+    await db.simpanPengaturan(_kunciRencana, isi);
   }
 
   Future<void> pilihHari(DateTime h) async {

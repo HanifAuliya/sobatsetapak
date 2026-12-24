@@ -21,6 +21,8 @@ import 'latihan.dart';
 import 'lembar.dart';
 import 'lokasi.dart';
 import 'minggu.dart';
+import 'notifikasi.dart';
+import 'popup.dart';
 import 'profil.dart';
 import 'sholat.dart';
 import 'umum.dart';
@@ -69,6 +71,33 @@ class _LayarHariIniState extends State<LayarHariIni> {
     super.dispose();
   }
 
+  static const _kunciPuncak = 'puncak_terakhir';
+  bool _menunggu = false;
+
+  /// Sekali sehari, dan baru muncul setelah layar lain ditutup.
+  void _cekPuncak(int selesai, int total, {required bool terbuka}) {
+    final tgl = kunciTanggal(p.hariIni);
+    if (selesai < total || !terbuka || _menunggu || p.pengaturan[_kunciPuncak] == tgl) return;
+    _menunggu = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await p.simpanPengaturan(_kunciPuncak, tgl);
+      _menunggu = false;
+      if (!mounted) return;
+      final tulis = await popup<bool>(
+        context,
+        'Sampai puncak',
+        '$selesai dari $total tapak hari ini. Besok mulai lagi dari bawah, pelan-pelan saja.',
+        atas: const GambarPuncak(),
+        tombol: const [
+          ('Tulis curah pikiran', true, GayaTombol.utama),
+          ('Tutup', false, GayaTombol.biasa),
+        ],
+      );
+      if (tulis == true && mounted) await buka(context, TulisCurah(p));
+    });
+  }
+
   bool get _adaLatihan => p.diri.jadwalLatihan(p.hariIni) || p.diri.sudahLatihan(p.hariIni);
 
   @override
@@ -76,6 +105,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
     child: ListenableBuilder(
       listenable: p,
       builder: (context, _) {
+        final terbuka = ModalRoute.isCurrentOf(context) ?? true;
         final h = p.hariIni;
         final jadwal = p.jadwal(h);
         final tgl = kunciTanggal(h);
@@ -102,6 +132,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
             (p.diri.sudahLatihan(h) ? 1 : 0) +
             (p.diri.curah.containsKey(tgl) ? 1 : 0);
         final total = 6 + p.kebiasaanHariIni.length + kegiatan.length + (_adaLatihan ? 1 : 0);
+        _cekPuncak(selesai, total, terbuka: terbuka);
         final nama = p.nama ?? '';
         final mati = bagianMati(p);
         bool nyala(BagianUtama b) => !mati.contains(b.name);
@@ -124,6 +155,8 @@ class _LayarHariIniState extends State<LayarHariIni> {
                   ),
                 ),
                 const SizedBox(width: 12),
+                _Lonceng(p),
+                const SizedBox(width: 8),
                 IconButton.filled(
                   tooltip: 'Profil',
                   onPressed: () => buka(context, LayarProfil(p)),
@@ -146,6 +179,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
               PeringatanIzin(() => bukaLembar<void>(context, 'Izin alarm', LembarIzin(p))),
               const SizedBox(height: 12),
             ],
+            if (p.lokasi != null && !p.alarmSholat) ...[AlarmMati(p), const SizedBox(height: 12)],
             if (p.lokasi == null)
               Sambutan(() => bukaLembar<void>(context, 'Lokasi', PilihLokasi(p)))
             else
@@ -543,6 +577,45 @@ class _Tapak extends CustomPainter {
 
   @override
   bool shouldRepaint(_Tapak l) => l.warna != warna;
+}
+
+class _Lonceng extends StatelessWidget {
+  const _Lonceng(this.p);
+  final Pengendali p;
+
+  @override
+  Widget build(BuildContext context) {
+    final baru = adaNotifBaru(p);
+    return IconButton.filled(
+      tooltip: baru ? 'Notifikasi, ada yang baru' : 'Notifikasi',
+      onPressed: () => buka(context, LayarNotifikasi(p)),
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: Warna.teks,
+        minimumSize: const Size(48, 48),
+      ),
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          const Ikon(Bentuk.lonceng, size: 24),
+          if (baru)
+            Positioned(
+              right: -1,
+              top: -1,
+              child: Container(
+                width: 11,
+                height: 11,
+                decoration: BoxDecoration(
+                  color: Warna.oranye,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Puncak extends StatelessWidget {

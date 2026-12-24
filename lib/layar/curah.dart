@@ -9,6 +9,7 @@ import '../tema.dart';
 import 'catatan.dart';
 import 'impian.dart';
 import 'lembar.dart';
+import 'popup.dart';
 import 'umum.dart';
 
 const pertanyaanCurah = [
@@ -221,9 +222,17 @@ class _TulisCurahState extends State<TulisCurah> {
                     await _simpan();
                     if (!context.mounted) return;
                     if (_lama == null) {
-                      final semat = await showDialog<bool>(
-                        context: context,
-                        builder: (_) => const _Selesai(),
+                      final semat = await popup<bool>(
+                        context,
+                        'Sudah dikeluarkan',
+                        p.pengaturan.containsKey('pin')
+                            ? 'Tulisanmu tersimpan dan hanya bisa dibuka dengan PIN. '
+                                  'Selamat istirahat.'
+                            : 'Tulisanmu tersimpan di HP ini. Selamat istirahat.',
+                        tombol: const [
+                          ('Tutup', false, GayaTombol.utama),
+                          ('Sematkan di Hari ini', true, GayaTombol.biasa),
+                        ],
                       );
                       if (!context.mounted) return;
                       final c = p.diri.curah[_tgl];
@@ -323,37 +332,4 @@ class _LayarCurahState extends State<LayarCurah> {
         DuaKolom([for (final x in d) KartuCatatan(x, tap: () => _buka(x.tanggal))]),
     ];
   });
-}
-
-class _Selesai extends StatelessWidget {
-  const _Selesai();
-
-  @override
-  Widget build(BuildContext context) => Dialog(
-    backgroundColor: Warna.dasar,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Sudah dikeluarkan', style: judul(25)),
-          const SizedBox(height: 12),
-          Text(
-            'Tulisanmu tersimpan di HP ini. Selamat istirahat.',
-            style: isi(16, warna: Warna.teksRedup),
-          ),
-          const SizedBox(height: 20),
-          TombolBesar('Tutup', tap: () => Navigator.pop(context)),
-          const SizedBox(height: 8),
-          TombolBesar(
-            'Sematkan di Hari ini',
-            utama: false,
-            tap: () => Navigator.pop(context, true),
-          ),
-        ],
-      ),
-    ),
-  );
 }

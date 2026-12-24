@@ -3,8 +3,10 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:camera/camera.dart';
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:sobat_setapak/layar/scan.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,5 +31,22 @@ Future<void> main() async {
   } catch (e) {
     // ignore: avoid_print
     print('UJI_SCAN GAGAL $e');
+  }
+  try {
+    final k = CameraController(
+      (await availableCameras()).first,
+      ResolutionPreset.veryHigh,
+      enableAudio: false,
+    );
+    await k.initialize();
+    await k.setFlashMode(FlashMode.off);
+    final f = await k.takePicture();
+    final kecil = await kecilkanNota(f.path);
+    // ignore: avoid_print
+    print('UJI_KAMERA ${k.value.previewSize} ${kecil!.length} byte');
+    await k.dispose();
+  } catch (e) {
+    // ignore: avoid_print
+    print('UJI_KAMERA GAGAL $e');
   }
 }

@@ -1,6 +1,10 @@
 import 'dart:io';
+import 'dart:isolate';
 
+import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +14,9 @@ import '../pengendali.dart';
 import '../tema.dart';
 import 'catat_uang.dart';
 import 'lembar.dart';
+import 'popup.dart';
 import 'sholat.dart';
+import 'uang.dart';
 import 'umum.dart';
 
 Future<List<String>> _baca(String jalur) async {
@@ -27,6 +33,16 @@ Future<List<String>> _baca(String jalur) async {
   }
 }
 
+/// Lebar 1.000 piksel cukup untuk membaca nota lagi, dan ukurannya jauh di bawah batas database.
+Future<Uint8List?> kecilkanNota(String jalur) => Isolate.run(() {
+  final g = img.decodeImage(File(jalur).readAsBytesSync());
+  if (g == null) return null;
+  final tegak = img.bakeOrientation(g);
+  final kecil = tegak.width > 1000 ? img.copyResize(tegak, width: 1000) : tegak;
+  final isi = img.encodeJpg(kecil, quality: 70);
+  return isi.length > 1200000 ? null : isi;
+});
+
 class ScanNota extends StatefulWidget {
   const ScanNota(this.p, {super.key});
   final Pengendali p;
@@ -35,136 +51,303 @@ class ScanNota extends StatefulWidget {
   State<ScanNota> createState() => _ScanNotaState();
 }
 
-class _ScanNotaState extends State<ScanNota> {
+class _ScanNotaState extends State<ScanNota> with WidgetsBindingObserver {
   final _ambil = ImagePicker();
-  bool _sibuk = false, _gagal = false;
+  CameraController? _kamera;
+  bool _menyala = false, _ditutup = false, _lampu = false;
+
+  /// Alasan kameranya tidak tampil.
+  String? _galat;
+
+  /// Foto yang sedang dibaca. Null berarti kameranya yang tampil.
+  String? _foto;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tertinggal();
+    _nyalakan();
   }
 
-  /// Android kadang menutup aplikasi selagi kamera terbuka. Fotonya masih bisa diambil lagi.
-  Future<void> _tertinggal() async {
-    if (!Platform.isAndroid) return;
-    final f = (await _ambil.retrieveLostData()).file;
-    if (f != null && mounted) await _proses(f);
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _kamera?.dispose();
+    super.dispose();
   }
 
-  Future<void> _foto(ImageSource s) async {
-    try {
-      final f = await _ambil.pickImage(source: s, maxWidth: 2400, maxHeight: 3200);
-      if (f != null) await _proses(f);
-    } catch (_) {
-      if (mounted) pesan(context, 'Kameranya tidak bisa dibuka. Coba ambil dari galeri.');
+  // Kameranya dilepas selagi aplikasi di belakang supaya aplikasi lain bisa memakainya.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.inactive && _kamera != null) {
+      _ditutup = true;
+      _lepas();
+    } else if (s == AppLifecycleState.resumed && _ditutup) {
+      _ditutup = false;
+      _nyalakan();
     }
   }
 
-  Future<void> _proses(XFile f) async {
+  void _lepas() {
+    final k = _kamera;
     setState(() {
-      _sibuk = true;
-      _gagal = false;
+      _kamera = null;
+      _lampu = false;
     });
+    k?.dispose();
+  }
+
+  Future<void> _nyalakan() async {
+    if (_menyala || _kamera != null) return;
+    _menyala = true;
+    CameraController? k;
+    try {
+      final semua = await availableCameras();
+      final belakang =
+          semua.where((c) => c.lensDirection == CameraLensDirection.back).firstOrNull ??
+          semua.firstOrNull;
+      if (belakang == null) throw CameraException('kosong', 'Tidak ada kamera');
+      k = CameraController(belakang, ResolutionPreset.veryHigh, enableAudio: false);
+      await k.initialize();
+      await k.lockCaptureOrientation(DeviceOrientation.portraitUp);
+      await k.setFlashMode(FlashMode.off);
+      if (!mounted) return await k.dispose();
+      setState(() {
+        _kamera = k;
+        _galat = null;
+      });
+    } catch (e) {
+      await k?.dispose();
+      final ditolak = e is CameraException && e.code.contains('AccessDenied');
+      if (mounted) {
+        setState(
+          () => _galat = ditolak
+              ? 'Kameranya belum diizinkan. Ketuk tombol kuning untuk mencoba lagi, atau '
+                    'izinkan di Pengaturan HP, Aplikasi, Sobat Setapak, Izin.'
+              : 'Kameranya tidak bisa dibuka. Ketuk tombol kuning untuk mencoba lagi, atau '
+                    'pilih foto dari galeri.',
+        );
+      }
+    } finally {
+      _menyala = false;
+    }
+  }
+
+  /// Android kadang menutup aplikasi selagi galeri terbuka. Fotonya masih bisa diambil lagi.
+  Future<void> _tertinggal() async {
+    if (!Platform.isAndroid) return;
+    final f = (await _ambil.retrieveLostData()).file;
+    if (f != null && mounted) await _proses(f.path);
+  }
+
+  Future<void> _jepret() async {
+    final k = _kamera;
+    if (k == null) return _nyalakan();
+    if (k.value.isTakingPicture) return;
+    try {
+      final f = await k.takePicture();
+      if (_lampu) await _senter(false);
+      if (mounted) await _proses(f.path);
+    } on CameraException {
+      if (mounted) pesan(context, 'Fotonya belum terambil. Coba sekali lagi.');
+    }
+  }
+
+  Future<void> _senter(bool nyala) async {
+    try {
+      await _kamera?.setFlashMode(nyala ? FlashMode.torch : FlashMode.off);
+      if (mounted) setState(() => _lampu = nyala);
+    } on CameraException {
+      if (mounted) pesan(context, 'Lampunya tidak bisa dinyalakan di HP ini.');
+    }
+  }
+
+  Future<void> _galeri() async {
+    try {
+      final f = await _ambil.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 2400,
+        maxHeight: 3200,
+      );
+      if (f != null && mounted) await _proses(f.path);
+    } catch (_) {
+      if (mounted) pesan(context, 'Galerinya tidak bisa dibuka.');
+    }
+  }
+
+  void _manual() => Navigator.pushReplacement(
+    context,
+    MaterialPageRoute<void>(builder: (_) => CatatKeluar(widget.p)),
+  );
+
+  Future<void> _proses(String jalur) async {
+    setState(() => _foto = jalur);
     Nota? n;
     try {
-      n = bacaNota(await _baca(f.path));
+      n = bacaNota(await _baca(jalur));
     } catch (_) {
       // Dianggap tidak terbaca, pengguna ditawari foto ulang.
     }
     if (!mounted) return;
-    setState(() {
-      _sibuk = false;
-      _gagal = n == null || n.barang.isEmpty;
-    });
-    if (!_gagal) {
+    if (n != null && n.barang.isNotEmpty) {
       await Navigator.pushReplacement(
         context,
-        MaterialPageRoute<void>(builder: (_) => PeriksaNota(widget.p, n!)),
+        MaterialPageRoute<void>(builder: (_) => PeriksaNota(widget.p, n!, foto: jalur)),
       );
+      return;
     }
+    final manual = await popup<bool>(
+      context,
+      'Notanya belum terbaca',
+      'Coba foto lagi di tempat terang dan ratakan kertasnya. Bisa juga isi sendiri.',
+      tombol: const [
+        ('Foto lagi', false, GayaTombol.utama),
+        ('Isi manual', true, GayaTombol.biasa),
+      ],
+    );
+    if (!mounted) return;
+    if (manual == true) return _manual();
+    setState(() => _foto = null);
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF101A17),
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                TombolBulat(
-                  Bentuk.silang,
-                  'Tutup',
-                  () => Navigator.pop(context),
-                  latar: const Color(0xFFE3E9E4),
-                ),
-                Expanded(
-                  child: Text(
-                    'Scan nota',
-                    textAlign: TextAlign.center,
-                    style: isi(17, tebal: 700, warna: Colors.white),
-                  ),
-                ),
-                const SizedBox(width: 44),
-              ],
-            ),
-            Expanded(
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: 0.73,
-                  child: CustomPaint(
-                    painter: const _Bingkai(),
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Center(child: SingleChildScrollView(child: _pesan())),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            if (!_sibuk)
+  Widget build(BuildContext context) {
+    final sibuk = _foto != null, k = _kamera;
+    return Scaffold(
+      backgroundColor: const Color(0xFF101A17),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
               Row(
                 children: [
-                  Expanded(child: _samping('Dari galeri', () => _foto(ImageSource.gallery))),
-                  Semantics(
-                    button: true,
-                    label: 'Ambil foto',
-                    child: GestureDetector(
-                      onTap: () => _foto(ImageSource.camera),
-                      child: Container(
-                        width: 84,
-                        height: 84,
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 5),
-                        ),
-                        child: const DecoratedBox(
-                          decoration: BoxDecoration(color: Warna.kuning, shape: BoxShape.circle),
-                        ),
+                  SizedBox(
+                    width: 76,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TombolBulat(
+                        Bentuk.silang,
+                        'Tutup',
+                        () => Navigator.pop(context),
+                        latar: const Color(0xFFE3E9E4),
                       ),
                     ),
                   ),
                   Expanded(
-                    child: _samping(
-                      'Isi manual',
-                      () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute<void>(builder: (_) => CatatKeluar(widget.p)),
-                      ),
+                    child: Text(
+                      'Scan nota',
+                      textAlign: TextAlign.center,
+                      style: isi(17, tebal: 700, warna: Colors.white),
                     ),
+                  ),
+                  SizedBox(
+                    width: 76,
+                    child: k == null || sibuk
+                        ? null
+                        : Semantics(
+                            toggled: _lampu,
+                            child: TextButton(
+                              onPressed: () => _senter(!_lampu),
+                              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                              child: FittedBox(
+                                child: Text(
+                                  'Lampu',
+                                  style: isi(
+                                    15,
+                                    tebal: 700,
+                                    warna: _lampu ? Warna.kuning : Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                   ),
                 ],
               ),
-          ],
+              const SizedBox(height: 14),
+              Expanded(
+                child: Center(
+                  child: AspectRatio(
+                    // Yang terlihat di dalam bingkai persis yang difoto.
+                    aspectRatio: k == null ? 9 / 16 : 1 / k.value.aspectRatio,
+                    child: CustomPaint(
+                      foregroundPainter: const _Bingkai(),
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: _isiBingkai(k),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (sibuk) ...[
+                Text('Membaca nota', style: judul(24, warna: Colors.white)),
+                const SizedBox(height: 4),
+                Text('Dibaca di HP ini, tanpa internet.', style: isi(15, warna: KartuHijau.redup)),
+                const SizedBox(height: 26),
+              ] else ...[
+                Text(
+                  'Luruskan nota di dalam bingkai',
+                  textAlign: TextAlign.center,
+                  style: isi(16, tebal: 600, warna: Colors.white),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(child: _samping('Dari galeri', _galeri)),
+                    Semantics(
+                      button: true,
+                      label: 'Ambil foto',
+                      child: GestureDetector(
+                        onTap: _jepret,
+                        child: Container(
+                          width: 84,
+                          height: 84,
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 5),
+                          ),
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(color: Warna.kuning, shape: BoxShape.circle),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(child: _samping('Isi manual', _manual)),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _isiBingkai(CameraController? k) {
+    if (_foto case final f?) return _Membaca(f);
+    if (k != null) return CameraPreview(k);
+    if (_galat case final g?) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Text(
+            g,
+            textAlign: TextAlign.center,
+            style: isi(16, warna: Colors.white),
+          ),
+        ),
+      );
+    }
+    return const SizedBox.expand();
+  }
 
   Widget _samping(String t, VoidCallback tap) => TextButton(
     onPressed: tap,
@@ -174,42 +357,50 @@ class _ScanNotaState extends State<ScanNota> {
       style: isi(15, tebal: 700, warna: Colors.white),
     ),
   );
+}
 
-  Widget _pesan() {
-    final (j, k) = _sibuk
-        ? ('Membaca nota...', '')
-        : _gagal
-        ? (
-            'Notanya belum terbaca',
-            'Foto di tempat terang dan ratakan kertasnya. Bisa juga isi sendiri.',
-          )
-        : (
-            'Luruskan nota',
-            'Ketuk tombol kuning untuk membuka kamera. Pastikan nama barang dan harganya '
-                'masuk semua.',
-          );
-    return Column(
-      children: [
-        if (_sibuk) ...[
-          const CircularProgressIndicator(color: Warna.kuning),
-          const SizedBox(height: 18),
-        ],
-        Text(
-          j,
-          textAlign: TextAlign.center,
-          style: judul(24, warna: Colors.white),
-        ),
-        if (k.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            k,
-            textAlign: TextAlign.center,
-            style: isi(16, warna: KartuHijau.redup),
-          ),
-        ],
-      ],
-    );
+/// Fotonya digelapkan dengan garis kuning yang naik turun.
+class _Membaca extends StatefulWidget {
+  const _Membaca(this.jalur);
+  final String jalur;
+
+  @override
+  State<_Membaca> createState() => _MembacaState();
+}
+
+class _MembacaState extends State<_Membaca> with SingleTickerProviderStateMixin {
+  late final _gerak = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))
+    ..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _gerak.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Image.file(
+        File(widget.jalur),
+        fit: BoxFit.contain,
+        cacheWidth: 1080,
+        color: const Color(0x80101A17),
+        colorBlendMode: BlendMode.srcATop,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => const SizedBox(),
+      ),
+      AnimatedBuilder(
+        animation: _gerak,
+        builder: (_, garis) => Align(
+          alignment: Alignment(0, -0.85 + 1.7 * Curves.easeInOut.transform(_gerak.value)),
+          child: garis,
+        ),
+        child: Container(height: 4, color: Warna.kuning),
+      ),
+    ],
+  );
 }
 
 /// Empat sudut bingkai kamera.
@@ -245,9 +436,12 @@ class _Bingkai extends CustomPainter {
 }
 
 class PeriksaNota extends StatefulWidget {
-  const PeriksaNota(this.p, this.nota, {super.key});
+  const PeriksaNota(this.p, this.nota, {super.key, this.foto});
   final Pengendali p;
   final Nota nota;
+
+  /// Letak fotonya, untuk disimpan bersama catatannya.
+  final String? foto;
 
   @override
   State<PeriksaNota> createState() => _PeriksaNotaState();
@@ -262,7 +456,18 @@ class _PeriksaNotaState extends State<PeriksaNota> {
   final _teman = TextEditingController();
   late int _dompet = dompetAwal(u, 'Tunai');
   String _kat = 'Makan';
-  bool _talang = true;
+  bool _talang = true, _menyimpan = false;
+
+  /// Dikecilkan dari awal, selagi notanya diperiksa.
+  late final Future<Uint8List?> _foto = widget.foto == null
+      ? Future.value()
+      : kecilkanNota(widget.foto!).catchError((_) => null);
+
+  @override
+  void initState() {
+    super.initState();
+    _foto;
+  }
 
   @override
   void dispose() {
@@ -298,14 +503,16 @@ class _PeriksaNotaState extends State<PeriksaNota> {
   );
 
   Future<void> _simpan() async {
-    final talang = _talang ? _sisa : 0;
+    setState(() => _menyimpan = true);
+    final talang = _talang ? _sisa : 0, bagian = _bagian;
+    final foto = await _foto;
     await u.catatKeluar(
-      _bagian <= 0
+      bagian <= 0
           ? null
           : Transaksi(
               pada: u.sekarang(),
               jenis: Jenis.keluar,
-              jumlah: _bagian,
+              jumlah: bagian,
               kategori: _kat,
               catatan: _toko.text.trim(),
               pos: kategoriKeluar[_kat],
@@ -315,15 +522,29 @@ class _PeriksaNotaState extends State<PeriksaNota> {
       teman: _teman.text.trim(),
       untuk: _toko.text.trim(),
       dompetnya: _dompet,
+      foto: foto,
     );
     if (!mounted) return;
-    pesan(
+    final lihat = await popup<bool>(
       context,
-      talang > 0
-          ? 'Tersimpan. ${rupiah(talang)} masuk ke Talangan.'
-          : 'Tersimpan ${rupiah(_bagian)}',
+      'Nota tersimpan',
+      foto == null ? '' : 'Fotonya ikut disimpan di catatan ini.',
+      atas: Kartu([
+        if (bagian > 0) BarisNilai(_kat, rupiah(bagian), ket: 'Pengeluaranmu'),
+        if (talang > 0) BarisNilai('Talangan', rupiah(talang), ket: 'Belum diganti teman'),
+      ]),
+      tombol: [
+        if (talang > 0) ('Lihat talangan', true, GayaTombol.utama),
+        ('Selesai', false, talang > 0 ? GayaTombol.biasa : GayaTombol.utama),
+      ],
     );
-    Navigator.pop(context);
+    if (!mounted) return;
+    lihat == true
+        ? await Navigator.pushReplacement(
+            context,
+            MaterialPageRoute<void>(builder: (_) => LayarTalangan(widget.p)),
+          )
+        : Navigator.pop(context);
   }
 
   @override
@@ -418,7 +639,7 @@ class _PeriksaNotaState extends State<PeriksaNota> {
           ),
         ),
         Bagian('Dibayar dari', PilihDompet(u, _dompet, (d) => setState(() => _dompet = d))),
-        TombolBesar('Simpan ${rupiah(_bagian)}', tap: bisa ? _simpan : null),
+        TombolBesar('Simpan ${rupiah(_bagian)}', tap: bisa && !_menyimpan ? _simpan : null),
         const SizedBox(height: 8),
         TombolBesar(
           'Foto ulang',

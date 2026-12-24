@@ -24,8 +24,8 @@ class _MulaiState extends State<Mulai> {
   Pengendali? _p;
 
   Future<void> _muat() async {
-    // Paling sebentar segini, supaya animasi layar muatnya sempat selesai.
-    final sebentar = Future<void>.delayed(const Duration(milliseconds: 2300));
+    // Paling sebentar segini, supaya layar muatnya tidak cuma berkedip.
+    final sebentar = Future<void>.delayed(const Duration(milliseconds: 1200));
     final p = Pengendali(await BasisData.buka(), AlarmAndroid());
     await p.muat();
     await sebentar;

@@ -74,14 +74,9 @@ void main() {
       ),
     );
     await t.pump();
-    for (var i = 1; i <= 5; i++) {
-      await t.pump(const Duration(milliseconds: 400));
-      await cocok('muat$i');
-    }
-    await t.pump(const Duration(milliseconds: 20));
-    await t.pump(const Duration(milliseconds: 800));
+    await t.pump(const Duration(milliseconds: 700));
     expect(find.text('by hanifauliya'), findsOneWidget);
-    await cocok('muat6');
+    await cocok('muat');
   });
 
   testWidgets('tulis, buka, sematkan, lalu lepas catatan', (t) async {

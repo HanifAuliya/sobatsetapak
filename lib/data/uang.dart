@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -205,6 +206,9 @@ class Uang extends ChangeNotifier {
   List<Dompet> dompet = [];
   List<Tetap> tetap = [];
   List<Talangan> talangan = [];
+
+  /// Id transaksi yang punya foto nota.
+  Set<int> fotoNota = {};
   List<Belanja> belanja = [];
   int gaji = 0;
   int tanggalGajian = 1;
@@ -244,6 +248,7 @@ class Uang extends ChangeNotifier {
           DateTime.parse(b['mulai']! as String),
         ),
     ];
+    fotoNota = await db.adaFotoNota();
     talangan = [
       for (final b in await db.semua('talangan', urut: 'id DESC'))
         Talangan(
@@ -550,6 +555,7 @@ class Uang extends ChangeNotifier {
     } else {
       await db.hapus('transaksi', {'id': t.id!});
     }
+    await db.bersihkanFotoNota();
     await muat();
   }
 
@@ -571,9 +577,15 @@ class Uang extends ChangeNotifier {
     String teman = '',
     String untuk = '',
     int? dompetnya,
+    Uint8List? foto,
   }) async {
     await db.sekaligus((d) async {
-      if (milikku != null) await d.taruh('transaksi', milikku.baris());
+      Future<void> tempel(int id) async {
+        if (foto == null) return;
+        await d.taruh('foto_nota', {'transaksi_id': id, 'isi': base64Encode(foto)});
+      }
+
+      if (milikku != null) await tempel(await d.taruh('transaksi', milikku.baris()));
       if (talanganJumlah > 0) {
         final id = await d.taruh('talangan', {
           'nama': teman,
@@ -581,7 +593,7 @@ class Uang extends ChangeNotifier {
           'untuk': untuk,
           'tanggal': kunciTanggal(hariIni),
         });
-        await d.taruh(
+        final t = await d.taruh(
           'transaksi',
           Transaksi(
             pada: sekarang(),
@@ -593,6 +605,7 @@ class Uang extends ChangeNotifier {
             talangan: id,
           ).baris(),
         );
+        if (milikku == null) await tempel(t);
       }
     });
     await muat();

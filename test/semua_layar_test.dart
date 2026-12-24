@@ -20,6 +20,7 @@ import 'package:sobat_setapak/layar/laporan.dart';
 import 'package:sobat_setapak/layar/latihan.dart';
 import 'package:sobat_setapak/layar/lembar.dart';
 import 'package:sobat_setapak/layar/minggu.dart';
+import 'package:sobat_setapak/layar/notifikasi.dart';
 import 'package:sobat_setapak/layar/profil.dart';
 import 'package:sobat_setapak/layar/scan.dart';
 import 'package:sobat_setapak/layar/setapak.dart';
@@ -148,6 +149,7 @@ void main() {
       final layar = <String, Widget>{
         'profil': LayarProfil(p),
         'pengingat': LayarPengingat(p),
+        'notifikasi': LayarNotifikasi(p),
         'cadangan': LayarCadangan(p),
         'pin': BuatPin(p),
         'minggu': LayarMinggu(p),

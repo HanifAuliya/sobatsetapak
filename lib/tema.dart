@@ -45,7 +45,7 @@ ThemeData tema() => ThemeData(
   ),
 );
 
-enum Bentuk { tambah, kurang, centang, kiri, kanan, silang, scan }
+enum Bentuk { tambah, kurang, centang, kiri, kanan, silang, scan, lonceng }
 
 /// Ikon garis tebal berujung bulat, sama seperti di rancangan.
 class Ikon extends StatelessWidget {
@@ -72,9 +72,29 @@ class _Garis extends CustomPainter {
     final kuas = Paint()
       ..color = warna
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4
+      ..strokeWidth = bentuk == Bentuk.lonceng ? 1.7 : 2.4
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
+    if (bentuk == Bentuk.lonceng) {
+      c
+        ..drawPath(
+          Path()
+            ..moveTo(4, 14.5)
+            ..lineTo(16, 14.5)
+            ..lineTo(14.5, 12)
+            ..lineTo(14.5, 8.5)
+            ..arcToPoint(
+              const Offset(5.5, 8.5),
+              radius: const Radius.circular(4.5),
+              clockwise: false,
+            )
+            ..lineTo(5.5, 12)
+            ..close(),
+          kuas,
+        )
+        ..drawLine(const Offset(8.5, 17), const Offset(11.5, 17), kuas);
+      return;
+    }
     final garis = switch (bentuk) {
       Bentuk.tambah => const [
         [Offset(10, 4.5), Offset(10, 15.5)],
@@ -103,6 +123,7 @@ class _Garis extends CustomPainter {
         [Offset(7, 17), Offset(3, 17), Offset(3, 13)],
         [Offset(6.5, 10), Offset(13.5, 10)],
       ],
+      Bentuk.lonceng => const <List<Offset>>[],
     };
     for (final g in garis) {
       c.drawPath(Path()..addPolygon(g, false), kuas);

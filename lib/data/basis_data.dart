@@ -26,7 +26,7 @@ class Sunnah {
 class BasisData {
   BasisData(this._db);
   final Database _db;
-  static const versi = 3;
+  static const versi = 4;
 
   static Future<BasisData> buka({DatabaseFactory? pabrik, String? lokasi}) async {
     final f = pabrik ?? databaseFactory;
@@ -50,7 +50,14 @@ class BasisData {
     if (dari < 1) await _versi1(db);
     if (dari < 2) await _versi2(db);
     if (dari < 3) await _versi3(db);
+    if (dari < 4) await _versi4(db);
   }
+
+  static Future<void> _versi4(Database db) => db.execute('''
+      CREATE TABLE foto_nota (
+        transaksi_id INTEGER PRIMARY KEY REFERENCES transaksi(id),
+        isi TEXT NOT NULL
+      )''');
 
   static Future<void> _versi3(Database db) async {
     await db.execute('ALTER TABLE transaksi ADD COLUMN dari_impian_id INTEGER');
@@ -133,7 +140,7 @@ class BasisData {
     'pengaturan', 'sholat_wajib', 'atur_alarm', 'sunnah', 'sunnah_catatan', 'rawatib', 'qadha', //
     'impian', 'tahapan', 'kebiasaan', 'kebiasaan_catatan', 'kegiatan', 'dompet', 'transaksi', //
     'tetap', 'talangan', 'belanja', 'gerakan', 'latihan', 'libur', 'berat', 'curah', 'fokus', //
-    'foto',
+    'foto', 'foto_nota',
   ];
 
   static Future<void> _versi1(Database db) async {
@@ -213,8 +220,9 @@ class BasisData {
 
   /// Mengganti seluruh isi. Kalau ada yang gagal, data lama tetap utuh.
   Future<void> impor(Map<String, Object?> data) async {
-    // Cadangan versi 2 cuma belum punya foto dan pindah antar tabungan.
-    if (data['versi'] != 2 && data['versi'] != versi) {
+    // Cadangan versi 2 dan 3 cuma belum punya tabel foto. Isinya tetap cocok.
+    final v = data['versi'];
+    if (v is! int || v < 2 || v > versi) {
       throw const FormatException('Versi cadangan tidak dikenal');
     }
     final isi = (data['tabel']! as Map).cast<String, Object?>();
@@ -243,6 +251,20 @@ class BasisData {
 
   Future<void> simpanFoto(int impian, int pada, Uint8List isi) =>
       taruh('foto', {'impian_id': impian, 'pada': pada, 'isi': base64Encode(isi)});
+
+  Future<Set<int>> adaFotoNota() async => {
+    for (final b in await _db.query('foto_nota', columns: ['transaksi_id']))
+      b['transaksi_id']! as int,
+  };
+
+  Future<Uint8List?> fotoNota(int transaksi) async {
+    final b = await _db.query('foto_nota', where: 'transaksi_id = ?', whereArgs: [transaksi]);
+    return b.isEmpty ? null : base64Decode(b.single['isi']! as String);
+  }
+
+  /// Foto yang catatannya sudah dihapus tidak perlu disimpan.
+  Future<void> bersihkanFotoNota() =>
+      _db.delete('foto_nota', where: 'transaksi_id NOT IN (SELECT id FROM transaksi)');
 
   Future<void> kosongkan() => _db.transaction((t) async {
     for (final n in tabel.reversed) {

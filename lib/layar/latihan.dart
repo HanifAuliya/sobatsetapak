@@ -11,6 +11,7 @@ import '../pengendali.dart';
 import '../tema.dart';
 import 'lembar.dart';
 import 'sholat.dart';
+import 'popup.dart';
 import 'umum.dart';
 
 /// Gerakan siap pakai beserta satuan dan target awalnya.
@@ -583,17 +584,44 @@ class _SesiLatihanState extends State<SesiLatihan> {
     }
     nav.pop();
     if (_semua.isEmpty || !nav.mounted) return;
-    await bukaLembar<void>(
+    final naik = [for (final (g, _) in _semua) g].where(d.siapNaik).firstOrNull;
+    final hasil = [
+      for (final (g, h) in _semua)
+        '${h.fold(0, (a, b) => a + b)} ${g.satuan == 'kali' ? '' : '${g.satuan} '}${kecil(g.nama)}',
+    ].join(', ');
+    final mau = await popup<bool>(
       nav.context,
       'Latihan beres',
-      _Beres(widget.p, [for (final (g, _) in _semua) g], [for (final (_, h) in _semua) h]),
+      naik == null
+          ? '$hasil hari ini.'
+          : '$hasil hari ini. Dua minggu ini lancar, mau naik sedikit di ${kecil(naik.nama)}?',
+      atas: const SatuTapak(),
+      tombol: [
+        if (naik == null)
+          ('Tutup', false, GayaTombol.utama)
+        else ...[
+          ('Naik jadi ${naik.naik} ${naik.satuan}', true, GayaTombol.utama),
+          ('Tetap ${naik.target} ${naik.satuan}', false, GayaTombol.biasa),
+        ],
+      ],
     );
+    if (mau == true) await d.simpanGerakan({'target': naik!.naik}, id: naik.id);
   }
 
   Future<void> _berhenti() async {
-    final ada = _semua.isNotEmpty || _hasil.isNotEmpty;
-    if (ada && _hasil.isNotEmpty) _semua.add((g, _hasil));
-    ada ? await _selesai() : Navigator.pop(context);
+    if (_semua.isEmpty && _hasil.isEmpty) return Navigator.pop(context);
+    final henti = await popup<bool>(
+      context,
+      'Berhenti di sini?',
+      'Yang sudah dikerjakan tetap dicatat.',
+      tombol: const [
+        ('Lanjut latihan', false, GayaTombol.utama),
+        ('Simpan dan berhenti', true, GayaTombol.biasa),
+      ],
+    );
+    if (henti != true || !mounted) return;
+    if (_hasil.isNotEmpty) _semua.add((g, _hasil));
+    await _selesai();
   }
 
   String _jam(int d) => '${d ~/ 60}.${(d % 60).toString().padLeft(2, '0')}';
@@ -737,46 +765,6 @@ class _SesiLatihanState extends State<SesiLatihan> {
               : 'Ketuk lingkaran tiap satu kali.',
           textAlign: TextAlign.center,
           style: isi(15, warna: KartuHijau.redup),
-        ),
-      ],
-    );
-  }
-}
-
-class _Beres extends StatelessWidget {
-  const _Beres(this.p, this.gerakan, this.hasil);
-  final Pengendali p;
-  final List<Gerakan> gerakan;
-  final List<List<int>> hasil;
-
-  @override
-  Widget build(BuildContext context) {
-    final naik = gerakan.where(p.diri.siapNaik).firstOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, g) in gerakan.indexed)
-          Text(
-            '${g.nama} ${hasil[i].fold(0, (a, b) => a + b)} ${g.satuan}',
-            style: isi(18, tebal: 700),
-          ),
-        const SizedBox(height: 14),
-        if (naik != null) ...[
-          Text('${naik.nama} lagi lancar. Mau naik sedikit?', style: isi(16)),
-          const SizedBox(height: 14),
-          TombolBesar(
-            'Naik jadi ${naik.naik} ${naik.satuan}',
-            tap: () async {
-              await p.diri.simpanGerakan({'target': naik.naik}, id: naik.id);
-              if (context.mounted) Navigator.pop(context);
-            },
-          ),
-          const SizedBox(height: 8),
-        ],
-        TombolBesar(
-          naik == null ? 'Tutup' : 'Tetap ${naik.target} ${naik.satuan}',
-          utama: naik == null,
-          tap: () => Navigator.pop(context),
         ),
       ],
     );

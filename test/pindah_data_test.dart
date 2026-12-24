@@ -77,4 +77,47 @@ void main() {
     expect(await db.foto(1), [1, 2, 3]);
     await db.tutup();
   });
+
+  // test/lama/versi3.sql persis tabel di HP pengguna versi 0.3.0. Jangan diubah.
+  test('catatan versi 0.3.0 tetap ada setelah diperbarui', () async {
+    final d = await Directory.systemTemp.createTemp();
+    addTearDown(() => d.delete(recursive: true));
+    final jalur = '${d.path}/a.db';
+    final lama = await databaseFactoryFfiNoIsolate.openDatabase(
+      jalur,
+      options: OpenDatabaseOptions(
+        version: 3,
+        onCreate: (db, _) async {
+          final sql = File('test/lama/versi3.sql').readAsStringSync();
+          for (final s in [
+            ...sql.split(';\n').where((s) => s.trim().isNotEmpty),
+            "INSERT INTO dompet (nama, awal) VALUES ('Bank', 500000)",
+            "INSERT INTO impian (nama, utama) VALUES ('Umrah', 1)",
+            "INSERT INTO foto VALUES (1, 1, 'AQID')",
+            "INSERT INTO transaksi (pada, jenis, jumlah, kategori, dompet_id, impian_id, dari_impian_id) VALUES (1, 'geser', 200000, 'Tabungan', 1, 1, 0)",
+          ]) {
+            await db.execute(s);
+          }
+        },
+      ),
+    );
+    await lama.close();
+
+    final db = await BasisData.buka(pabrik: databaseFactoryFfiNoIsolate, lokasi: jalur);
+    final u = Uang(db, () => DateTime(2026, 12, 25));
+    await u.muat();
+    expect((u.tabungan(1), u.saldoTotal), (200000, 500000));
+    expect(u.fotoNota, isEmpty);
+    expect(await db.foto(1), [1, 2, 3]);
+
+    // Foto nota ikut hilang bersama catatannya.
+    final f = Uint8List.fromList([4, 5]);
+    await u.catatKeluar(null, talanganJumlah: 1000, teman: 'Raka', dompetnya: 1, foto: f);
+    final id = u.fotoNota.single;
+    expect(await db.fotoNota(id), f);
+    await u.hapus(u.transaksi.firstWhere((t) => t.id == id));
+    expect(u.fotoNota, isEmpty);
+    expect(await db.fotoNota(id), isNull);
+    await db.tutup();
+  });
 }

@@ -4,6 +4,7 @@ import '../pengendali.dart';
 import '../tema.dart';
 import 'diri.dart';
 import 'hari_ini.dart';
+import 'sampai_besok.dart';
 import 'setapak.dart';
 import 'sholat.dart';
 import 'uang.dart';
@@ -38,7 +39,16 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (sudah, _) {
+      if (sudah) return;
+      _i == 0 ? LayarSampaiBesok.tampilkan(context, widget.p) : setState(() => _i = 0);
+    },
+    child: _isi(),
+  );
+
+  Widget _isi() => Scaffold(
     body: IndexedStack(
       index: _i,
       children: [

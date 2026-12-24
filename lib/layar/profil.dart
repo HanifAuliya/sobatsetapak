@@ -19,6 +19,7 @@ import 'panggung.dart';
 import 'sholat.dart';
 import 'sholat_bulan.dart';
 import 'uang.dart';
+import 'minggu.dart' show jamMenit;
 import 'umum.dart';
 
 class LayarProfil extends StatelessWidget {
@@ -104,7 +105,7 @@ class LayarProfil extends StatelessWidget {
           'Pengingat',
           '',
           () => buka(context, LayarPengingat(p)),
-          samping: '${p.pengingatAktif.length} aktif',
+          samping: '${p.pengingatAktif.length + (p.alarmSholat ? 1 : 0)} aktif',
         ),
         // Data contoh hilang begitu ditutup, jadi tidak perlu dikunci atau dicadangkan.
         if (!contoh.aktif) ...[
@@ -288,20 +289,165 @@ class LayarPengingat extends StatelessWidget {
   const LayarPengingat(this.p, {super.key});
   final Pengendali p;
 
+  Future<void> _wajib(BuildContext context, bool nyala) async {
+    if (!nyala) {
+      final ok = await yakin(
+        context,
+        'Matikan alarm sholat?',
+        'Lima waktu tidak akan bunyi lagi sampai kamu nyalakan. Kalau cuma mau satu waktu, '
+            'pakai Atur alarm di layar Sholat.',
+        'Matikan',
+      );
+      if (!ok) return;
+    }
+    await p.aturAlarmSholat(nyala);
+  }
+
   @override
-  Widget build(BuildContext context) => Halaman(
-    p,
-    'Pengingat',
-    (context) => [
+  Widget build(BuildContext context) => Halaman(p, 'Pengingat', (context) {
+    final b = p.batasPengingat;
+    final diam = [
+      for (final k in p.kebiasaanHariIni)
+        if (k.ingatkan && (b.tenangPada(k.jamnya(p.hariIni, p.jadwal(p.hariIni))))) k.nama,
+    ];
+    return [
       Kartu([
-        BarisMenu(
+        BarisSakelar(
           'Sholat wajib',
-          'Saat masuk waktu, diatur tiap waktu',
-          () => bukaLembar<void>(context, 'Atur alarm', LembarAturAlarm(p, mulai: Waktu.subuh)),
+          'Saat masuk waktu dan sebelum habis',
+          p.alarmSholat,
+          (v) => _wajib(context, v),
         ),
         for (final x in Pengingat.values)
           BarisSakelar(x.nama, x.ket, p.pengingatAktif.contains(x), (v) => p.aturPengingat(x, v)),
       ]),
+      const SubJudul('Batas'),
+      Kartu([
+        BarisMenu(
+          'Jam tenang',
+          'Kecuali alarm sholat',
+          () => bukaLembar<void>(context, 'Jam tenang', _JamTenang(p)),
+          samping: b.adaTenang ? '${jamMenit(b.dari)}\u2013${jamMenit(b.sampai)}' : 'Mati',
+        ),
+        BarisMenu(
+          'Paling banyak sehari',
+          'Di luar sholat',
+          () => bukaLembar<void>(context, 'Paling banyak sehari', _BatasSehari(p)),
+          samping: b.sehari == 0 ? 'Tanpa batas' : '${b.sehari} kali',
+        ),
+      ]),
+      if (diam.isNotEmpty)
+        Keterangan('Hari ini tidak diingatkan karena masuk jam tenang: ${diam.join(', ')}.'),
+      if (b.sehari > 0)
+        const Keterangan(
+          'Kalau lebih dari batas, yang didahulukan pengeluaran tetap, kebiasaan, lalu workout.',
+        ),
+    ];
+  });
+}
+
+class _JamTenang extends StatefulWidget {
+  const _JamTenang(this.p);
+  final Pengendali p;
+
+  @override
+  State<_JamTenang> createState() => _JamTenangState();
+}
+
+class _JamTenangState extends State<_JamTenang> {
+  late final _b = widget.p.batasPengingat;
+  late bool _nyala = _b.adaTenang;
+  late int _dari = _b.adaTenang ? _b.dari : 22 * 60, _sampai = _b.adaTenang ? _b.sampai : 4 * 60;
+
+  static int _geser(int m, int n) => (m + n) % (24 * 60);
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Kartu([
+        BarisSakelar(
+          'Pakai jam tenang',
+          'Pengingat selain sholat tidak muncul',
+          _nyala,
+          (v) => setState(() => _nyala = v),
+        ),
+        if (_nyala) ...[
+          BarisAtur(
+            'Mulai',
+            jamMenit(_dari),
+            kurang: () => setState(() => _dari = _geser(_dari, -30)),
+            tambah: () => setState(() => _dari = _geser(_dari, 30)),
+          ),
+          BarisAtur(
+            'Sampai',
+            jamMenit(_sampai),
+            kurang: () => setState(() => _sampai = _geser(_sampai, -30)),
+            tambah: () => setState(() => _sampai = _geser(_sampai, 30)),
+          ),
+        ],
+      ]),
+      const SizedBox(height: 18),
+      TombolBesar(
+        'Simpan',
+        tap: () async {
+          await widget.p.aturBatas(
+            BatasPengingat(
+              dari: _nyala ? _dari : 0,
+              sampai: _nyala ? _sampai : 0,
+              sehari: _b.sehari,
+            ),
+          );
+          if (context.mounted) Navigator.pop(context);
+        },
+      ),
+    ],
+  );
+}
+
+class _BatasSehari extends StatefulWidget {
+  const _BatasSehari(this.p);
+  final Pengendali p;
+
+  @override
+  State<_BatasSehari> createState() => _BatasSehariState();
+}
+
+class _BatasSehariState extends State<_BatasSehari> {
+  late final _b = widget.p.batasPengingat;
+  late bool _pakai = _b.sehari > 0;
+  late int _n = _b.sehari > 0 ? _b.sehari : 4;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Kartu([
+        BarisSakelar(
+          'Pakai batas',
+          'Alarm sholat tidak ikut dihitung',
+          _pakai,
+          (v) => setState(() => _pakai = v),
+        ),
+        if (_pakai)
+          BarisAtur(
+            'Paling banyak',
+            '$_n',
+            ket: 'kali sehari',
+            kurang: _n > 1 ? () => setState(() => _n--) : null,
+            tambah: _n < 15 ? () => setState(() => _n++) : null,
+          ),
+      ]),
+      const SizedBox(height: 18),
+      TombolBesar(
+        'Simpan',
+        tap: () async {
+          await widget.p.aturBatas(
+            BatasPengingat(dari: _b.dari, sampai: _b.sampai, sehari: _pakai ? _n : 0),
+          );
+          if (context.mounted) Navigator.pop(context);
+        },
+      ),
     ],
   );
 }

@@ -49,3 +49,12 @@ Sholat yang belum dicatat tidak punya baris, jadi "belum" tidak pernah tersimpan
 - Jenis transaksi `ambil` mengembalikan uang tabungan ke dompet, `geser` memindahkan antar tabungan. Keduanya bukan pemasukan atau pengeluaran.
 - Tabungan umum memakai `impian_id` 0, untuk uang yang belum ditentukan untuk apa. Kalau impian dihapus, tabungannya pindah ke sini.
 - Data contoh memakai database sementara sendiri, jadi catatan asli tidak tersentuh.
+
+## Versi 4
+
+| Tabel | Isi | Terhubung ke |
+|---|---|---|
+| `foto_nota` | Foto nota yang dikecilkan, ikut masuk cadangan data | `transaksi` |
+
+- Kotak notifikasi tidak punya tabel. Isinya dihitung dari catatan, jadi yang sudah dibereskan hilang sendiri.
+- Jam tenang, batas pengingat sehari, dan saklar alarm sholat ada di `pengaturan`.

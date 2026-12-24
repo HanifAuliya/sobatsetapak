@@ -5,6 +5,7 @@ import '../data/kebiasaan.dart';
 import '../data/uang.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'popup.dart';
 
 const namaBulan = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', //
@@ -45,23 +46,11 @@ void pesan(BuildContext c, String s, {VoidCallback? urungkan}) => ScaffoldMessen
   );
 
 Future<bool> yakin(BuildContext c, String judulnya, String ket, String label) async =>
-    await showDialog<bool>(
-      context: c,
-      builder: (c) => AlertDialog(
-        backgroundColor: Warna.dasar,
-        title: Text(judulnya, style: judul(22)),
-        content: Text(ket, style: isi(16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text('Batal', style: isi(16, tebal: 700)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(label, style: isi(16, tebal: 700, warna: const Color(0xFFB3401B))),
-          ),
-        ],
-      ),
+    await popup<bool>(
+      c,
+      judulnya,
+      ket,
+      tombol: [(label, true, GayaTombol.bahaya), ('Batal', false, GayaTombol.biasa)],
     ) ??
     false;
 

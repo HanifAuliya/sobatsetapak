@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/jadwal.dart';
@@ -64,6 +66,7 @@ class _Rincian extends StatelessWidget {
           if (t.keDompet != null) BarisNilai('Ke', dompet(t.keDompet)),
           BarisNilai('Waktu', '${tanggalPendek(t.pada)}, ${jam(t.pada)}'),
         ]),
+        if (u.fotoNota.contains(t.id)) ...[const SizedBox(height: 14), _FotoNota(p, t.id!)],
         const SizedBox(height: 14),
         if (t.jenis == Jenis.keluar && t.tetap == null && t.pos != 3) ...[
           TombolBesar(
@@ -105,6 +108,51 @@ class _Rincian extends StatelessWidget {
       ],
     );
   }
+}
+
+class _FotoNota extends StatefulWidget {
+  const _FotoNota(this.p, this.id);
+  final Pengendali p;
+  final int id;
+
+  @override
+  State<_FotoNota> createState() => _FotoNotaState();
+}
+
+class _FotoNotaState extends State<_FotoNota> {
+  late final _isi = widget.p.db.fotoNota(widget.id);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+    future: _isi,
+    builder: (context, s) {
+      final f = s.data;
+      if (f == null) return const SizedBox(height: 180);
+      return Semantics(
+        button: true,
+        label: 'Foto nota, ketuk untuk memperbesar',
+        child: GestureDetector(
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (c) => GestureDetector(
+              onTap: () => Navigator.pop(c),
+              child: InteractiveViewer(maxScale: 5, child: Center(child: Image.memory(f))),
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.memory(
+              f,
+              height: 180,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox(),
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class CatatKeluar extends StatefulWidget {

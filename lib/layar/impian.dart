@@ -12,6 +12,7 @@ import 'kebiasaan.dart';
 import 'lembar.dart';
 import 'sholat.dart';
 import 'tabungan.dart';
+import 'popup.dart';
 import 'umum.dart';
 
 String bulanTahun(DateTime t) => '${namaBulan[t.month - 1]} ${t.year}';
@@ -283,7 +284,25 @@ class LayarSatuImpian extends StatelessWidget {
             tap: () async {
               await p.diri.simpanImpian({'status': 'tercapai'}, id: id);
               if (!context.mounted) return;
-              await bukaLembar<void>(context, 'Impian tercapai', _Tercapai(p, i));
+              final lanjut = await popup<bool>(
+                context,
+                'Impian tercapai',
+                '${i.nama} selesai. Dari langkah kecil sampai ke puncak.',
+                atas: const GambarPuncak(),
+                tombol: const [
+                  ('Pilih impian berikutnya', true, GayaTombol.utama),
+                  ('Simpan kenangannya', false, GayaTombol.biasa),
+                ],
+              );
+              if (lanjut == null || !context.mounted) return;
+              if (!lanjut) return aturFoto(context, p, id);
+              final lain = [
+                for (final x in p.diri.impian)
+                  if (x.id != id && x.status != 'tercapai') x,
+              ];
+              lain.isEmpty
+                  ? await buka(context, FormImpian(p))
+                  : await bukaLembar<void>(context, 'Puncak berikutnya', _Berikutnya(p, lain));
             },
           ),
         ],
@@ -311,36 +330,36 @@ class LayarSatuImpian extends StatelessWidget {
   }
 }
 
-class _Tercapai extends StatelessWidget {
-  const _Tercapai(this.p, this.i);
+/// Memilih impian utama berikutnya, atau membuat yang baru kalau tidak ada.
+class _Berikutnya extends StatelessWidget {
+  const _Berikutnya(this.p, this.lain);
   final Pengendali p;
-  final Impian i;
+  final List<Impian> lain;
 
   @override
-  Widget build(BuildContext context) {
-    final lain = p.diri.impian.where((x) => x.id != i.id && x.status != 'tercapai').toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('${i.nama} selesai. Dari langkah kecil sampai ke puncak.', style: isi(17)),
-        const SizedBox(height: 18),
-        if (lain.isNotEmpty)
-          Bagian(
-            'Puncak berikutnya',
-            Pilihanku<Impian>(
-              lain,
-              (x) => x.nama,
-              aktif: (_) => false,
-              tap: (x) async {
-                await p.diri.jadikanUtama(x.id);
-                if (context.mounted) Navigator.pop(context);
-              },
-            ),
-          ),
-        TombolBesar('Tutup', tap: () => Navigator.pop(context)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Pilihanku<Impian>(
+        lain,
+        (x) => x.nama,
+        aktif: (_) => false,
+        tap: (x) async {
+          await p.diri.jadikanUtama(x.id);
+          if (context.mounted) Navigator.pop(context);
+        },
+      ),
+      const SizedBox(height: 18),
+      TombolBesar(
+        'Buat impian baru',
+        utama: false,
+        tap: () {
+          final nav = Navigator.of(context)..pop();
+          nav.push(MaterialPageRoute<void>(builder: (_) => FormImpian(p)));
+        },
+      ),
+    ],
+  );
 }
 
 /// Satu isian teks dengan tombol simpan.
