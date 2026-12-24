@@ -996,10 +996,22 @@ class LayarBelanja extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Halaman(p, 'Anggaran belanja', (context) {
     final u = p.uang;
-    final kini = u.sekarang();
-    bool tunda(Belanja b) => b.tunda != null && b.tunda!.isAfter(kini);
-    final siap = u.belanja.where((b) => !tunda(b)).toList();
-    final total = siap.where((b) => b.jadi).fold(0, (a, b) => a + (b.harga ?? b.perkiraan));
+    final total = u.totalRencana;
+
+    Future<void> hapus(Belanja b) async {
+      await u.hapusBelanja(b.id);
+      if (context.mounted) {
+        pesan(context, '${b.nama} dihapus', urungkan: () => u.pulihkanBelanja(b));
+      }
+    }
+
+    Future<void> masukkan(Belanja b) async {
+      await u.ubahBelanja(b.id, {'tunda': null, 'jadi': 1});
+      if (context.mounted) {
+        pesan(context, '${b.nama} masuk daftar', urungkan: () => u.pulihkanBelanja(b));
+      }
+    }
+
     return [
       KartuHijau(
         atas: u.adaJatah ? 'Kalau semua dibeli, sisa aman mulai besok' : 'Rencana belanja',
@@ -1007,49 +1019,109 @@ class LayarBelanja extends StatelessWidget {
         bawah: u.adaJatah ? 'per hari, dari sebelumnya ${rupiah(u.jatahBesok(0))}' : null,
       ),
       SubJudul('Rencana belanja, ${rupiah(total)}'),
-      if (u.belanja.isEmpty)
+      if (u.rencana.isEmpty)
         const Keterangan('Tulis dulu yang mau dibeli, supaya kelihatan pengaruhnya.')
       else
         Kartu([
-          for (final b in siap)
-            BarisCentang(
-              b.nama,
-              b.jadi,
-              () => u.ubahBelanja(b.id, {'jadi': b.jadi ? 0 : 1}),
-              ket: b.jadi ? 'Jadi dibeli' : 'Tidak dulu',
-              kanan: rupiah(b.perkiraan),
-            ),
-          for (final b in u.belanja.where(tunda))
-            BarisNilai(
-              b.nama,
-              rupiah(b.perkiraan),
-              ket: 'Putuskan ${sebutHari(b.tunda!, u.hariIni).toLowerCase()}, ${jam(b.tunda!)}',
+          for (final b in u.rencana)
+            Row(
+              children: [
+                Expanded(
+                  child: BarisCentang(
+                    b.nama,
+                    b.jadi,
+                    () => u.ubahBelanja(b.id, {'jadi': b.jadi ? 0 : 1}),
+                    ket: b.jadi ? 'Jadi dibeli' : 'Tidak dulu',
+                    kanan: rupiah(b.perkiraan),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Hapus ${b.nama}',
+                  onPressed: () => hapus(b),
+                  icon: const Icon(Icons.close, size: 20, color: Warna.teksRedup),
+                ),
+              ],
             ),
         ]),
+      if (u.ditunda.isNotEmpty) ...[
+        const SubJudul('Putuskan besok'),
+        for (final b in u.ditunda)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _Ditunda(b, hapus: () => hapus(b), tambah: () => masukkan(b)),
+          ),
+      ],
       const SizedBox(height: 14),
       TombolBesar(
         'Tambah barang',
-        utama: siap.isEmpty,
-        tap: () => bukaLembar<void>(context, 'Tambah barang', _IsiBarang(p)),
+        utama: u.rencana.isEmpty,
+        tap: () => bukaLembar<void>(context, 'Mau beli apa?', _IsiBarang(p)),
       ),
-      if (siap.any((b) => !b.jadi)) ...[
-        const SizedBox(height: 8),
-        TombolBesar(
-          'Buang yang tidak jadi',
-          utama: false,
-          tap: () async {
-            for (final b in siap.where((b) => !b.jadi)) {
-              await u.hapusBelanja(b.id);
-            }
-          },
-        ),
-      ],
-      if (siap.any((b) => b.jadi)) ...[
+      if (u.rencana.any((b) => b.jadi)) ...[
         const SizedBox(height: 8),
         TombolBesar('Mulai belanja', tap: () => buka(context, _DiToko(p))),
       ],
     ];
   });
+}
+
+class _Ditunda extends StatelessWidget {
+  const _Ditunda(this.b, {required this.hapus, required this.tambah});
+  final Belanja b;
+  final VoidCallback hapus, tambah;
+
+  @override
+  Widget build(BuildContext context) {
+    FilledButton tombol(String label, Color dasar, Color teks, VoidCallback tap) => FilledButton(
+      onPressed: tap,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        backgroundColor: dasar,
+        foregroundColor: teks,
+        textStyle: isi(15, tebal: 700),
+      ),
+      child: Text(label, textAlign: TextAlign.center),
+    );
+    return Kartu([
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(b.nama, style: isi(16, tebal: 700)),
+                      Text('Belum dihitung di rencana', style: isi(14, warna: Warna.teksRedup)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(rupiah(b.perkiraan), style: isi(16, tebal: 700)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: tombol('Hapus', Warna.dasar, const Color(0xFFA63A17), hapus),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: tombol('Tambah ke daftar', Warna.hijauTua, Colors.white, tambah),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ]);
+  }
 }
 
 class _IsiBarang extends StatefulWidget {
@@ -1063,7 +1135,6 @@ class _IsiBarang extends StatefulWidget {
 class _IsiBarangState extends State<_IsiBarang> {
   final _nama = TextEditingController();
   final _n = Nominal();
-  bool? _tunda;
 
   @override
   void dispose() {
@@ -1074,7 +1145,13 @@ class _IsiBarangState extends State<_IsiBarang> {
 
   @override
   Widget build(BuildContext context) {
-    final tunda = _tunda ?? _n.nilai >= 100000;
+    final u = widget.p.uang;
+    Future<void> simpan({required bool tunda}) async {
+      await u.tambahBelanja(_nama.text.trim(), _n.nilai, tunda: tunda);
+      if (context.mounted) Navigator.pop(context);
+    }
+
+    final lengkap = _nama.text.trim().isNotEmpty && _n.nilai > 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1083,23 +1160,22 @@ class _IsiBarangState extends State<_IsiBarang> {
           Isian(_nama, petunjuk: 'Misalnya beras 5 kg', fokus: true, ubah: (_) => setState(() {})),
         ),
         Bagian('Perkiraan harga', IsianUang(_n, ubah: () => setState(() {}))),
-        Bagian(
-          'Beli kapan',
-          Pilihanku(
-            const [false, true],
-            (x) => x ? 'Pikir 24 jam dulu' : 'Langsung masuk rencana',
-            aktif: (x) => x == tunda,
-            tap: (x) => setState(() => _tunda = x),
-          ),
-        ),
+        if (u.adaJatah) ...[
+          Kartu([
+            BarisNilai(
+              'Sisa aman mulai besok',
+              rupiah(u.jatahBesok(u.totalRencana + _n.nilai)),
+              ket: 'Dari ${rupiah(u.jatahBesok(u.totalRencana))} per hari',
+            ),
+          ]),
+          const SizedBox(height: 18),
+        ],
+        TombolBesar('Tambah ke daftar', tap: lengkap ? () => simpan(tunda: false) : null),
+        const SizedBox(height: 8),
         TombolBesar(
-          'Tambahkan',
-          tap: _nama.text.trim().isEmpty || _n.nilai == 0
-              ? null
-              : () async {
-                  await widget.p.uang.tambahBelanja(_nama.text.trim(), _n.nilai, tunda: tunda);
-                  if (context.mounted) Navigator.pop(context);
-                },
+          'Masih ragu, putuskan besok',
+          utama: false,
+          tap: lengkap ? () => simpan(tunda: true) : null,
         ),
       ],
     );
@@ -1113,8 +1189,7 @@ class _DiToko extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Halaman(p, 'Di toko', (context) {
     final u = p.uang;
-    final kini = u.sekarang();
-    final d = u.belanja.where((b) => b.jadi && !(b.tunda?.isAfter(kini) ?? false)).toList();
+    final d = u.rencana.where((b) => b.jadi).toList();
     final masuk = d.where((b) => b.harga != null);
     final total = masuk.fold<int>(0, (a, b) => a + b.harga!);
     final beda = total - masuk.fold<int>(0, (a, b) => a + b.perkiraan);

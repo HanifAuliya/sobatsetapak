@@ -163,8 +163,17 @@ class Belanja {
   final int? harga;
   final bool jadi;
 
-  /// Baru boleh diputuskan setelah waktu ini.
+  /// Terisi kalau pengguna masih ragu. Tetap di luar rencana sampai pengguna memutuskan.
   final DateTime? tunda;
+
+  Map<String, Object?> baris() => {
+    'id': id,
+    'nama': nama,
+    'perkiraan': perkiraan,
+    'harga': harga,
+    'jadi': jadi ? 1 : 0,
+    'tunda': tunda?.millisecondsSinceEpoch,
+  };
 }
 
 /// Semua catatan uang. Saldo dan sisa aman selalu dihitung dari transaksi.
@@ -535,6 +544,17 @@ class Uang extends ChangeNotifier {
     await muat();
   }
 
+  List<Belanja> get rencana => [
+    for (final b in belanja)
+      if (b.tunda == null) b,
+  ];
+  List<Belanja> get ditunda => [
+    for (final b in belanja)
+      if (b.tunda != null) b,
+  ];
+  int get totalRencana =>
+      rencana.where((b) => b.jadi).fold(0, (a, b) => a + (b.harga ?? b.perkiraan));
+
   Future<void> tambahBelanja(String nama, int perkiraan, {bool tunda = false}) async {
     await db.taruh('belanja', {
       'nama': nama,
@@ -546,6 +566,12 @@ class Uang extends ChangeNotifier {
 
   Future<void> ubahBelanja(int id, Map<String, Object?> b) async {
     await db.ubah('belanja', id, b);
+    await muat();
+  }
+
+  /// Mengembalikan barang persis seperti sebelum dihapus atau dipindah.
+  Future<void> pulihkanBelanja(Belanja b) async {
+    await db.taruh('belanja', b.baris());
     await muat();
   }
 

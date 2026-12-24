@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sobat_setapak/data/diri.dart';
 import 'package:sobat_setapak/data/jadwal.dart';
 import 'package:sobat_setapak/layar/pembuka.dart';
+import 'package:sobat_setapak/layar/uang.dart';
 import 'package:sobat_setapak/layar/umum.dart';
 import 'package:sobat_setapak/tema.dart';
 
@@ -58,6 +59,7 @@ void main() {
     );
     await t.pump();
     expect(find.text('Coba lagi'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 2100));
     await cocok('muat_gagal');
     await t.pumpWidget(
       MaterialApp(
@@ -65,9 +67,15 @@ void main() {
         home: LayarMuat(key: const ValueKey(1), () => Future.any([])),
       ),
     );
-    await t.pump(const Duration(milliseconds: 700));
+    await t.pump();
+    for (var i = 1; i <= 5; i++) {
+      await t.pump(const Duration(milliseconds: 400));
+      await cocok('muat$i');
+    }
+    await t.pump(const Duration(milliseconds: 20));
+    await t.pump(const Duration(milliseconds: 800));
     expect(find.text('by hanifauliya'), findsOneWidget);
-    await cocok('muat');
+    await cocok('muat6');
   });
 
   testWidgets('tulis, buka, sematkan, lalu lepas catatan', (t) async {
@@ -136,5 +144,51 @@ void main() {
     expect(find.text('Kemarin, 23 Desember'), findsOneWidget);
     await ketuk(t, find.byTooltip('Minggu sebelumnya'));
     expect(find.text('Minggu, 20 Desember'), findsOneWidget);
+  });
+
+  testWidgets('barang belanja baru masuk rencana, yang ditunda bisa dihapus atau ditambah', (
+    t,
+  ) async {
+    final p = await mulai(t);
+    final u = p.uang;
+    buka<void>(t.element(find.byType(Scaffold).first), LayarBelanja(p));
+    await t.pumpAndSettle();
+    Future<void> tambah(String nama, String harga, String tombol) async {
+      await ketuk(t, find.text('Tambah barang'));
+      await t.enterText(find.byType(TextField).first, nama);
+      await t.enterText(find.byType(TextField).last, harga);
+      await t.pump();
+      await ketuk(t, find.text(tombol));
+      await t.pumpAndSettle();
+    }
+
+    await tambah('Sepatu', '400000', 'Tambah ke daftar');
+    expect(u.rencana.single.nama, 'Sepatu');
+    expect(find.text('Putuskan besok'), findsNothing);
+
+    await tambah('Headset', '150000', 'Masih ragu, putuskan besok');
+    expect(u.ditunda.single.nama, 'Headset');
+    expect(u.totalRencana, 400000);
+    expect(find.text('Putuskan besok'), findsOneWidget);
+    await cocok('belanja_tunda');
+
+    await ketuk(t, find.text('Tambah ke daftar'));
+    expect(u.totalRencana, 550000);
+    expect(find.text('Putuskan besok'), findsNothing);
+    await cocok('belanja_urungkan');
+    await ketuk(t, find.text('Urungkan'));
+    expect(u.ditunda.single.nama, 'Headset');
+
+    await ketuk(t, find.text('Hapus'));
+    expect(u.belanja.single.nama, 'Sepatu');
+    await t.pumpAndSettle();
+    await ketuk(t, find.byTooltip('Hapus Sepatu'));
+    expect(u.belanja, isEmpty);
+    await t.pumpAndSettle();
+    await ketuk(t, find.text('Urungkan'));
+    expect(u.rencana.single.perkiraan, 400000);
+    await t.pumpAndSettle();
+    // Pesannya ditutup di luar waktu tiruan, jadi beri kesempatan selesai.
+    await t.runAsync(() async {});
   });
 }

@@ -26,8 +26,8 @@ class _MulaiState extends State<Mulai> {
   Pengendali? _p;
 
   Future<void> _muat() async {
-    // Paling sebentar segini, supaya layar muatnya tidak cuma berkedip.
-    final sebentar = Future<void>.delayed(const Duration(milliseconds: 1200));
+    // Paling sebentar segini, supaya animasi layar muatnya sempat selesai.
+    final sebentar = Future<void>.delayed(const Duration(milliseconds: 2300));
     final p = Pengendali(await BasisData.buka(), AlarmAndroid());
     await p.muat();
     await sebentar;
@@ -35,9 +35,15 @@ class _MulaiState extends State<Mulai> {
   }
 
   @override
-  Widget build(BuildContext context) => _p == null
-      ? MaterialApp(debugShowCheckedModeBanner: false, theme: tema(), home: LayarMuat(_muat))
-      : Aplikasi(_p!);
+  Widget build(BuildContext context) => ColoredBox(
+    color: Warna.dasar,
+    child: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      child: _p == null
+          ? MaterialApp(debugShowCheckedModeBanner: false, theme: tema(), home: LayarMuat(_muat))
+          : Aplikasi(_p!),
+    ),
+  );
 }
 
 class Aplikasi extends StatelessWidget {

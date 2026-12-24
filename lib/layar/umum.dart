@@ -29,11 +29,15 @@ String sebutHari(DateTime t, DateTime hariIni) {
 Future<T?> buka<T>(BuildContext c, Widget layar) =>
     Navigator.push<T>(c, MaterialPageRoute<T>(builder: (_) => layar));
 
-void pesan(BuildContext c, String s) => ScaffoldMessenger.of(c)
+void pesan(BuildContext c, String s, {VoidCallback? urungkan}) => ScaffoldMessenger.of(c)
   ..clearSnackBars()
   ..showSnackBar(
     SnackBar(
       content: Text(s, style: isi(15, warna: Colors.white)),
+      persist: false,
+      action: urungkan == null
+          ? null
+          : SnackBarAction(label: 'Urungkan', textColor: Warna.kuning, onPressed: urungkan),
     ),
   );
 
@@ -269,7 +273,10 @@ class BarisCentang extends StatelessWidget {
                 ),
               ),
             ),
-            if (kanan != null) Text(kanan!, style: isi(16, tebal: 700)),
+            if (kanan != null) ...[
+              const SizedBox(width: 8),
+              Text(kanan!, style: isi(16, tebal: 700)),
+            ],
           ],
         ),
       ),
