@@ -58,7 +58,7 @@ class AlarmActivity : Activity() {
             setPadding(dp(24), 0, dp(24), dp(48))
         }
         bawah.addView(tombol("Sudah sholat", 0xFFFFC845.toInt(), 0xFF12332B.toInt(), a, "sudah"))
-        val baris = LinearLayout(this)
+        val baris = LinearLayout(this).apply { isBaselineAligned = false }
         baris.addView(tombol("Ingatkan 10 menit", Color.WHITE, 0xFF12332B.toInt(), a, "tunda"), sel(0))
         baris.addView(tombol("Matikan suara", null, Color.WHITE, a, "matikan"), sel(dp(10)))
         bawah.addView(baris, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -84,6 +84,7 @@ class AlarmActivity : Activity() {
         setTextColor(warna)
         stateListAnimator = null
         minHeight = dp(56)
+        setPadding(dp(8), 0, dp(8), 0)
         background = GradientDrawable().apply {
             cornerRadius = dp(28).toFloat()
             if (latar != null) setColor(latar) else setStroke(dp(2), 0xFFCFE3DA.toInt())
