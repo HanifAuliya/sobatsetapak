@@ -22,6 +22,8 @@ jobs:
       - run: flutter test --update-goldens
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -34,8 +36,47 @@ jobs:
           cache: true
       - run: flutter build apk --release --target-platform android-arm64,android-arm
       # Belum ditandatangani, jadi belum bisa dipasang. Lihat docs/membuat-apk.md.
-      - uses: actions/upload-artifact@v4
+      - if: github.event_name != 'pull_request'
+        run: |
+          cp build/app/outputs/flutter-apk/*release*.apk belum-ditandatangani.apk
+          gh release view hasil-bangun >/dev/null 2>&1 || gh release create hasil-bangun --draft --title "Hasil bangun" --notes "Berkas kerja otomatis, belum bisa dipasang."
+          gh release upload hasil-bangun belum-ditandatangani.apk --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+  alarm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          name: apk-belum-ditandatangani
-          path: build/app/outputs/flutter-apk/*.apk
-          retention-days: 7
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          cache: true
+      - run: flutter build apk --debug --target-platform android-x64
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          script: tool/uji_alarm.sh hasil
+      - if: always() && github.event_name != 'pull_request'
+        run: |
+          tar czf alarm-${{ matrix.api }}.tgz hasil
+          for i in $(seq 1 30); do gh release view hasil-bangun >/dev/null 2>&1 && break; sleep 10; done
+          gh release upload hasil-bangun alarm-${{ matrix.api }}.tgz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
