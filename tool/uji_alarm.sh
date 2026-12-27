@@ -41,9 +41,17 @@ adb shell dumpsys alarm > "$HASIL/terpasang.txt"
 grep -q "tag=\*walarm\*:alarm.0" "$HASIL/terpasang.txt" || {
   echo "GAGAL: alarm tidak terpasang"; adb shell cat $DIR/alarm_sholat.xml; adb logcat -d | grep -iE "$P|AndroidRuntime" | tail -60; exit 1; }
 adb shell input keyevent SLEEP
-sleep 45
-
-adb shell dumpsys activity services $P > "$HASIL/layanan.txt"
+# Emulator yang sibuk bisa telat beberapa detik, jadi ditunggu sampai bunyi dan telatnya dicatat.
+# Lebih dari 30 detik tetap dianggap gagal.
+while :; do
+  adb shell dumpsys activity services $P > "$HASIL/layanan.txt"
+  TELAT=$(( $(adb shell date +%s | tr -d '\r') - AT / 1000 ))
+  if grep -q "isForeground=true" "$HASIL/layanan.txt" || [ $TELAT -gt 30 ]; then break; fi
+  sleep 1
+done
+echo "Selisih dari jadwal: $TELAT detik" | tee "$HASIL/telat.txt"
+[ $TELAT -ge 0 ] || { echo "GAGAL: alarm bunyi sebelum waktunya"; exit 1; }
+sleep 4
 adb shell dumpsys audio | grep -iE "USAGE_ALARM" | tail -5 | tee "$HASIL/audio.txt" || true
 adb exec-out screencap -p > "$HASIL/bunyi.png"
 adb logcat -d -b crash | tee "$HASIL/crash.txt"
