@@ -9,6 +9,9 @@ import '../pengendali.dart';
 import '../tema.dart';
 import 'atur_alarm.dart';
 import 'foto_impian.dart';
+import 'gajian.dart';
+import 'gambar.dart';
+import 'haid.dart';
 import 'impian.dart';
 import 'izin.dart';
 import 'kunci.dart';
@@ -39,46 +42,61 @@ class LayarProfil extends StatelessWidget {
         BarisMenu(
           'Lokasi',
           '',
+          lambang: const (Gambar.lokasi, Warna.ubinHijau),
           () => bukaLembar<void>(context, 'Lokasi', PilihLokasi(p)),
           samping: p.lokasi?.nama ?? 'Belum dipilih',
         ),
         BarisMenu(
           'Alarm dan koreksi menit',
           '',
+          lambang: const (Gambar.bel, Warna.ubinKuning),
           () => bukaLembar<void>(context, 'Atur alarm', LembarAturAlarm(p, mulai: Waktu.subuh)),
           samping: 'Diatur tiap waktu',
         ),
         BarisMenu(
           'Izin alarm',
           '',
+          lambang: const (Gambar.kunci, Warna.ubinAbu),
           () => bukaLembar<void>(context, 'Izin alarm', LembarIzin(p)),
           samping: p.izin?.lengkap == true ? 'Sudah aktif' : 'Ada yang belum aktif',
         ),
         BarisMenu(
           'Sunnah',
           '',
+          lambang: const (Gambar.bulan, Warna.ubinHijau),
           () => buka(context, LayarSunnah(p)),
           samping: p.sunnah.isEmpty ? 'Belum ada' : p.sunnah.map((s) => s.nama).join(', '),
+        ),
+        BarisMenu(
+          'Haid',
+          '',
+          () => bukaHaid(context, p),
+          lambang: const (Gambar.tetes, Warna.haidMuda),
+          samping: p.haid.nyala ? 'Menyala' : 'Belum dinyalakan',
         ),
       ]),
       const SubJudul('Uang'),
       Kartu([
-        BarisMenu('Gaji', '', () => buka(context, LayarPembagian(p)), samping: rupiah(u.gaji)),
         BarisMenu(
           'Gajian',
           '',
-          () => buka(context, LayarPembagian(p)),
-          samping: sebutTanggalGajian(u.tanggalGajian),
+          () => buka(context, LayarGajian(p)),
+          lambang: const (Gambar.koin, Warna.ubinKuning),
+          samping: u.gaji == 0
+              ? 'Belum diisi'
+              : '${rupiah(u.gaji)}, ${kecil(sebutTanggalGajian(u.tanggalGajian))}',
         ),
         BarisMenu(
           'Pembagian',
           '',
+          lambang: const (Gambar.bagi, Warna.ubinOranye),
           () => buka(context, LayarPembagian(p)),
           samping: u.pembagian.join(' / '),
         ),
         BarisMenu(
           'Pengeluaran tetap',
           '',
+          lambang: const (Gambar.kal, Warna.ubinAbu),
           () => buka(context, LayarTetap(p)),
           samping: rupiah(u.totalTetap),
         ),
@@ -91,6 +109,7 @@ class LayarProfil extends StatelessWidget {
               : d.gerakanAktif.map((g) => '${g.nama} ${g.target}').join(', '),
           '',
           () => buka(context, LayarLatihan(p)),
+          lambang: const (Gambar.barbel, Warna.ubinOranye),
           samping: d.hariLatihan == 0
               ? 'Atur'
               : [
@@ -104,6 +123,7 @@ class LayarProfil extends StatelessWidget {
         BarisMenu(
           'Pengingat',
           '',
+          lambang: const (Gambar.bel, Warna.ubinKuning),
           () => buka(context, LayarPengingat(p)),
           samping: '${p.pengingatAktif.length + (p.alarmSholat ? 1 : 0)} aktif',
         ),
@@ -112,6 +132,7 @@ class LayarProfil extends StatelessWidget {
           BarisMenu(
             'Kunci aplikasi',
             '',
+            lambang: const (Gambar.kunci, Warna.ubinAbu),
             () => pin
                 ? bukaLembar<void>(context, 'Kunci aplikasi', _AturPin(p))
                 : buka(context, BuatPin(p)),
@@ -120,6 +141,7 @@ class LayarProfil extends StatelessWidget {
           BarisMenu(
             'Cadangkan dan pulihkan',
             '',
+            lambang: const (Gambar.unduh, Warna.ubinHijau),
             () => buka(context, LayarCadangan(p)),
             samping: cadangan == null
                 ? 'Belum pernah'

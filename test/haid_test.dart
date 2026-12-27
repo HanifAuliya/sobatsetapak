@@ -84,7 +84,7 @@ void main() {
   test('perkiraan dari rata-rata siklus', () async {
     await p.haid.nyalakan(true);
     await p.haid.simpanMasa(tgl(1, 10), tgl(7, 10));
-    expect(p.haid.perkiraan, isNull);
+    expect(p.haid.perkiraan!.tengah, tgl(29, 10));
     await p.haid.simpanMasa(tgl(29, 10), tgl(3, 11));
     await p.haid.simpanMasa(tgl(28, 11), tgl(4));
     expect(p.haid.siklus, [30, 28]);
@@ -93,8 +93,50 @@ void main() {
     expect((k.tengah, k.dari, k.sampai), (tgl(27), tgl(25), tgl(29)));
     await p.muat();
     final ingat = android.terpasang.singleWhere((x) => x['waktu'] == 50007);
-    expect(ingat['tanggal'], '2026-12-24');
+    expect(ingat['tanggal'], '2026-12-23');
     expect('${ingat['nama']} ${ingat['isi']}'.toLowerCase(), isNot(contains('haid')));
+  });
+
+  test('hari pertama dan terakhir dihitung per waktu sholat', () async {
+    await p.haid.nyalakan(true);
+    await p.haid.simpanMasa(tgl(2), tgl(8), mulaiWaktu: Waktu.ashar, selesaiWaktu: Waktu.maghrib);
+    expect((p.wajibDihitung(tgl(2)), p.wajibDihitung(tgl(5)), p.wajibDihitung(tgl(8))), (2, 0, 2));
+    expect(p.haid.libur(tgl(8), Waktu.ashar), isTrue);
+  });
+
+  test('ramadan dan jadwal puasa qadha', () async {
+    expect(hijriah(DateTime(2027, 2, 8)), (1448, 9, 1));
+    expect(ramadanBerikutnya(tgl(24)), DateTime(2027, 2, 8));
+    await p.haid.aturHutangPuasa(3);
+    await p.muat();
+    // 10 Desember 2026 hari Kamis, jadi berikutnya Senin 14.
+    expect((p.haid.jadwalPuasa(tgl(10)), p.haid.jadwalPuasa(tgl(11))), (true, false));
+    expect(android.terpasang.firstWhere((x) => x['waktu'] == 50009)['tanggal'], '2026-12-13');
+    expect(p.haid.jadwalPuasa(DateTime(2027, 2, 15)), isFalse);
+  });
+
+  test('keluhan yang sering muncul', () async {
+    await p.haid.simpanMasa(tgl(1, 11), tgl(6, 11));
+    await p.haid.simpanMasa(tgl(1), tgl(6));
+    for (final h in [tgl(1, 11), tgl(1), tgl(2)]) {
+      await p.haid.simpanHarian(h, const HarianHaid(keluhan: {'Kram'}));
+    }
+    final (nama, kali, hari) = p.haid.seringMuncul.single;
+    expect((nama, kali), ('Kram', 2));
+    expect(hari, [1, 2]);
+  });
+
+  test('pengingat gajian', () async {
+    await p.uang.simpanGaji(3000000, tanggal: 25);
+    await p.muat();
+    Map<String, Object> g() => android.terpasang.firstWhere((x) => x['waktu'] == 50008);
+    expect(g()['tanggal'], '2026-12-25');
+    await p.uang.simpanGajian(tanggal: 25, aturan: AkhirPekan.tetap, otomatis: false, ingat: 1);
+    await p.muat();
+    expect((g()['tanggal'], g()['nama']), ('2026-12-24', 'Besok gajian'));
+    await p.uang.simpanGajian(tanggal: 25, aturan: AkhirPekan.tetap, otomatis: false, ingat: null);
+    await p.muat();
+    expect(android.terpasang.where((x) => x['waktu'] == 50008), isEmpty);
   });
 
   test('tanggal bertumpuk atau belum lewat ditolak', () async {
@@ -128,9 +170,9 @@ void main() {
     test('tanggal, hari terakhir, dan akhir pekan', () {
       final u = p.uang;
       List<DateTime> g(int t, AkhirPekan a) => u.gajianBerikutnya(3, tanggal: t, aturan: a);
-      expect(g(31, AkhirPekan.tetap), [tgl(31), DateTime(2027, 1, 31), DateTime(2027, 2, 28)]);
-      expect(g(31, AkhirPekan.maju), [tgl(31), DateTime(2027, 1, 29), DateTime(2027, 2, 26)]);
-      expect(g(31, AkhirPekan.mundur), [tgl(31), DateTime(2027, 2, 1), DateTime(2027, 3, 1)]);
+      expect(g(0, AkhirPekan.tetap), [tgl(31), DateTime(2027, 1, 31), DateTime(2027, 2, 28)]);
+      expect(g(0, AkhirPekan.maju), [tgl(31), DateTime(2027, 1, 29), DateTime(2027, 2, 26)]);
+      expect(g(0, AkhirPekan.mundur), [tgl(31), DateTime(2027, 2, 1), DateTime(2027, 3, 1)]);
       expect(g(10, AkhirPekan.tetap).first, DateTime(2027, 1, 10));
     });
 

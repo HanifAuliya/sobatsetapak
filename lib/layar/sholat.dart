@@ -8,6 +8,8 @@ import '../data/kebiasaan.dart';
 import '../pengendali.dart';
 import '../tema.dart';
 import 'atur_alarm.dart';
+import 'gambar.dart';
+import 'haid.dart';
 import 'izin.dart';
 import 'lembar.dart';
 import 'lokasi.dart';
@@ -72,6 +74,8 @@ class _LayarSholatState extends State<LayarSholat> {
           const SizedBox(height: 10),
           if (p.lokasi == null)
             Sambutan(_lokasi)
+          else if (p.haid.sedang)
+            ...SholatLibur(p).isinya(context)
           else ...[
             if (p.izin?.lengkap == false) ...[PeringatanIzin(_izin), const SizedBox(height: 12)],
             if (!p.alarmSholat) ...[AlarmMati(p), const SizedBox(height: 12)],
@@ -113,7 +117,10 @@ class _LayarSholatState extends State<LayarSholat> {
       button: true,
       child: Material(
         color: aktif ? Warna.hijauTua : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: aktif ? BorderSide.none : garisTepi,
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () {
@@ -241,7 +248,7 @@ class _LayarSholatState extends State<LayarSholat> {
           selected: p.sunnahHariIni.contains(s.id),
           child: Material(
             color: p.sunnahHariIni.contains(s.id) ? Warna.kuning : Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: garisTepi),
             child: InkWell(
               borderRadius: BorderRadius.circular(22),
               onTap: () =>
@@ -280,26 +287,48 @@ class _LayarSholatState extends State<LayarSholat> {
         'Kalender rawatib',
         '5 waktu, 12 rakaat sehari',
         () => buka(context, LayarRawatib(p)),
+        lambang: const (Gambar.kal, Warna.ubinHijau),
       ),
-    BarisMenu('Kalender sunnah', 'Kelihatan hari yang kosong', () => buka(context, LayarSunnah(p))),
-    BarisMenu('Tracker bulanan', 'Dibanding bulan lalu', () => buka(context, LayarTracker(p))),
+    BarisMenu(
+      'Kalender sunnah',
+      'Kelihatan hari yang kosong',
+      () => buka(context, LayarSunnah(p)),
+      lambang: const (Gambar.bulan, Warna.ubinKuning),
+    ),
+    BarisMenu(
+      'Tracker bulanan',
+      'Dibanding bulan lalu',
+      () => buka(context, LayarTracker(p)),
+      lambang: const (Gambar.grafik, Warna.ubinAbu),
+    ),
     BarisMenu(
       'Qadha',
       'Yang belum diganti',
       () => buka(context, LayarQadha(p)),
       kanan: '${p.qadha.values.fold(0, (a, b) => a + b)}',
+      lambang: const (Gambar.ulang, Warna.ubinOranye),
     ),
-    BarisMenu('Lokasi', p.lokasi!.nama, _lokasi),
+    BarisMenu('Lokasi', p.lokasi!.nama, _lokasi, lambang: const (Gambar.lokasi, Warna.ubinHijau)),
     BarisMenu(
       'Izin alarm',
       p.izin?.lengkap == true ? 'Semua izin utama sudah aktif' : 'Ada yang belum aktif',
       _izin,
+      lambang: const (Gambar.bel, Warna.ubinKuning),
     ),
   ]);
 }
 
 class BarisMenu extends StatelessWidget {
-  const BarisMenu(this.nama, this.ket, this.tap, {super.key, this.kanan = '', this.samping = ''});
+  const BarisMenu(
+    this.nama,
+    this.ket,
+    this.tap, {
+    super.key,
+    this.kanan = '',
+    this.samping = '',
+    this.lambang,
+  });
+  final Lambang? lambang;
   final String nama, ket, kanan;
 
   /// Keterangan di kanan, satu baris dengan namanya.
@@ -311,7 +340,7 @@ class BarisMenu extends StatelessWidget {
     onTap: tap,
     child: samping.isEmpty
         ? _baris(double.infinity)
-        : LayoutBuilder(builder: (_, b) => _baris(b.maxWidth * 0.62)),
+        : LayoutBuilder(builder: (_, b) => _baris(b.maxWidth * (lambang == null ? 0.62 : 0.52))),
   );
 
   /// [lebar] membatasi namanya, supaya sisanya dipakai keterangan di kanan.
@@ -319,6 +348,10 @@ class BarisMenu extends StatelessWidget {
     constraints: BoxConstraints(minHeight: samping.isEmpty ? 68 : 54),
     child: Row(
       children: [
+        if (lambang case (final g, final w)) ...[
+          UbinGambar(g, w, ukuran: samping.isEmpty ? 40 : 34),
+          SizedBox(width: samping.isEmpty ? 12 : 10),
+        ],
         Flexible(
           flex: samping.isEmpty ? 1 : 0,
           fit: samping.isEmpty ? FlexFit.tight : FlexFit.loose,
@@ -386,7 +419,10 @@ class TigaPilihan extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 backgroundColor: warna,
                 foregroundColor: Warna.teks,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: garisTepi,
+                ),
               ),
               child: Text(nama, textAlign: TextAlign.center, style: isi(14, tebal: 700)),
             ),
@@ -402,7 +438,9 @@ class Kartu extends StatelessWidget {
   final List<Widget> baris;
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => Bayang(_isi());
+
+  Widget _isi() => Material(
     color: Colors.white,
     borderRadius: BorderRadius.circular(22),
     clipBehavior: Clip.antiAlias,

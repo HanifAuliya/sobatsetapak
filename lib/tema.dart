@@ -7,10 +7,44 @@ abstract final class Warna {
   static const hijauMuda = Color(0xFF9BD3BF);
   static const kuning = Color(0xFFFFC845);
   static const oranye = Color(0xFFF2805A);
+
+  /// Latar layar.
+  static const latar = Color(0xFFF8FAF6);
+
+  /// Isi yang agak gelap di atas kartu putih.
   static const dasar = Color(0xFFF1F5F0);
   static const teks = Color(0xFF12332B);
   static const teksRedup = Color(0xFF4A655C);
   static const garis = Color(0xFFDFE8E1);
+
+  /// Garis tipis di tepi tombol dan pilihan putih.
+  static const tepi = Color(0x210F3D33);
+  static const ubinKuning = Color(0xFFFFEFC2);
+  static const ubinOranye = Color(0xFFFCE0D3);
+  static const ubinHijau = Color(0xFFD6EEE5);
+  static const ubinAbu = Color(0xFFE8EFEA);
+  static const haidMuda = Color(0xFFF9DEE3);
+  static const haid = Color(0xFFB8475F);
+}
+
+const garisTepi = BorderSide(color: Warna.tepi, width: 1.5);
+
+const bayangan = [
+  BoxShadow(color: Color(0x0D0F3D33), offset: Offset(0, 1), blurRadius: 2),
+  BoxShadow(color: Color(0x120F3D33), offset: Offset(0, 6), blurRadius: 20),
+];
+
+/// Bayangan lembut di bawah kartu putih.
+class Bayang extends StatelessWidget {
+  const Bayang(this.anak, {super.key, this.lengkung = 22});
+  final Widget anak;
+  final double lengkung;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(borderRadius: BorderRadius.circular(lengkung), boxShadow: bayangan),
+    child: anak,
+  );
 }
 
 /// Kedua huruf ini font variabel, jadi tebalnya diatur lewat sumbu `wght`.
@@ -34,10 +68,10 @@ ThemeData tema() => ThemeData(
   colorScheme: ColorScheme.fromSeed(
     seedColor: Warna.hijauTua,
     primary: Warna.hijauTua,
-    surface: Warna.dasar,
+    surface: Warna.latar,
     onSurface: Warna.teks,
   ),
-  scaffoldBackgroundColor: Warna.dasar,
+  scaffoldBackgroundColor: Warna.latar,
   fontFamily: 'Figtree',
   snackBarTheme: const SnackBarThemeData(
     backgroundColor: Warna.hijauTua,
@@ -165,6 +199,7 @@ class TombolBesar extends StatelessWidget {
           ? Warna.kuning
           : Colors.white,
       foregroundColor: gelap ? Colors.white : Warna.teks,
+      side: gelap || utama ? null : garisTepi,
       textStyle: isi(17, tebal: 700),
     ),
     child: tambah
@@ -192,7 +227,7 @@ class Pilihan extends StatelessWidget {
     selected: aktif,
     child: Material(
       color: aktif ? Warna.hijauTua : Colors.white,
-      shape: const StadiumBorder(),
+      shape: StadiumBorder(side: aktif ? BorderSide.none : garisTepi),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: tap,

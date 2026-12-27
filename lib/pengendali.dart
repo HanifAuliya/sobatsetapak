@@ -125,7 +125,10 @@ class Pengendali extends ChangeNotifier {
   }
 
   /// Banyaknya sholat wajib yang dihitung hari itu. Selama haid cuma yang memang dicatat.
-  int wajibDihitung(DateTime h) => haid.pada(h) ? sholatTercatat(h) : 5;
+  int wajibDihitung(DateTime h) => Waktu.values.where((w) => dihitung(h, w)).length;
+
+  bool dihitung(DateTime h, Waktu w) =>
+      !haid.libur(h, w) || catatan.containsKey('${kunciTanggal(h)}/${w.index}');
 
   Set<Pengingat> get pengingatAktif => {
     for (final x in Pengingat.values)

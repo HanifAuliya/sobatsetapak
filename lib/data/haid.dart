@@ -16,9 +16,12 @@ enum Deras {
 }
 
 class Masa {
-  const Masa(this.id, this.mulai, this.selesai);
+  const Masa(this.id, this.mulai, this.selesai, {this.mulaiWaktu, this.selesaiWaktu});
   final int id;
   final DateTime mulai;
+
+  /// Waktu sholat saat haid mulai, dan saat suci. Null berarti seharian.
+  final Waktu? mulaiWaktu, selesaiWaktu;
 
   /// Hari terakhir, ikut dihitung. Null kalau masih berjalan.
   final DateTime? selesai;
@@ -46,6 +49,28 @@ class PerkiraanHaid {
 int selisihHari(DateTime a, DateTime b) =>
     DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
+/// Tahun, bulan, dan tanggal hijriah menurut hitungan. Bisa beda sehari dari penetapan resmi.
+(int, int, int) hijriah(DateTime h) {
+  final jd = DateTime.utc(h.year, h.month, h.day).difference(DateTime.utc(2000)).inDays + 2451545;
+  var l = jd - 1948440 + 10632;
+  final n = (l - 1) ~/ 10631;
+  l = l - 10631 * n + 354;
+  final j = ((10985 - l) ~/ 5316) * ((50 * l) ~/ 17719) + (l ~/ 5670) * ((43 * l) ~/ 15238);
+  l = l - ((30 - j) ~/ 15) * ((17719 * j) ~/ 50) - (j ~/ 16) * ((15238 * j) ~/ 43) + 29;
+  final m = (24 * l) ~/ 709;
+  return (30 * n + j - 30, m, l - (709 * m) ~/ 24);
+}
+
+/// Kira-kira 1 Ramadan sesudah [h].
+DateTime ramadanBerikutnya(DateTime h) {
+  var x = tambahHari(tanggalSaja(h), 1);
+  while (true) {
+    final (_, b, t) = hijriah(x);
+    if (b == 9 && t == 1) return x;
+    x = tambahHari(x, 1);
+  }
+}
+
 /// Catatan haid. Mati sejak awal, dinyalakan dari Profil. Kalau dimatikan, catatannya tetap
 /// tersimpan tapi tidak memengaruhi apa pun.
 class Haid extends ChangeNotifier {
@@ -63,6 +88,19 @@ class Haid extends ChangeNotifier {
   bool alarmDiam = true;
   bool ingatMulai = true;
   bool ingatSelesai = true;
+
+  /// Di luar menunya ditulis "Libur" saja.
+  bool samar = true;
+  bool pakaiPin = false;
+
+  /// Perkiraan dari pengguna, dipakai sebelum ada rata-ratanya sendiri.
+  int biasaLama = 7, biasaJarak = 28;
+
+  /// Hari mengganti puasa, bit pertama Senin. Awalnya Senin dan Kamis.
+  int hariPuasa = 9;
+
+  /// Yang tetap dikerjakan selama haid: dzikir dan murottal. Kuncinya tanggal.
+  Map<String, Set<String>> amalan = {};
 
   /// Terbaru di depan.
   List<Masa> masa = [];
@@ -82,6 +120,15 @@ class Haid extends ChangeNotifier {
     alarmDiam = a['haid_alarm'] != '0';
     ingatMulai = a['haid_ingat_mulai'] != '0';
     ingatSelesai = a['haid_ingat_selesai'] != '0';
+    samar = a['haid_samar'] != '0';
+    pakaiPin = a['haid_pin'] == '1';
+    biasaLama = int.parse(a['haid_lama'] ?? '7');
+    biasaJarak = int.parse(a['haid_jarak'] ?? '28');
+    hariPuasa = int.parse(a['puasa_hari'] ?? '9');
+    amalan = {};
+    for (final b in await db.semua('amalan')) {
+      (amalan[b['tanggal']! as String] ??= {}).add(b['nama']! as String);
+    }
     hutangPuasa = int.parse(a['puasa_hutang'] ?? '0');
     masa = [
       for (final b in await db.semua('haid', urut: 'mulai DESC'))
@@ -89,6 +136,8 @@ class Haid extends ChangeNotifier {
           b['id']! as int,
           DateTime.parse(b['mulai']! as String),
           b['selesai'] == null ? null : DateTime.parse(b['selesai']! as String),
+          mulaiWaktu: _waktu(b['mulai_waktu']),
+          selesaiWaktu: _waktu(b['selesai_waktu']),
         ),
     ];
     harian = {
@@ -106,6 +155,8 @@ class Haid extends ChangeNotifier {
     gantiPuasa = {for (final b in await db.semua('puasa_ganti')) b['tanggal']! as String};
     notifyListeners();
   }
+
+  static Waktu? _waktu(Object? i) => i == null ? null : Waktu.values[i as int];
 
   // Hitungan ---------------------------------------------------------------
 
@@ -134,6 +185,16 @@ class Haid extends ChangeNotifier {
     return m != null && !h.isAfter(_batas(m));
   }
 
+  /// Sholat [w] di hari [h] tidak dihitung. Di hari pertama dan terakhir ada waktu yang tetap
+  /// dihitung, yaitu sebelum haid mulai dan sesudah suci.
+  bool libur(DateTime h, Waktu w) {
+    if (!pada(h)) return false;
+    final m = masaPada(tanggalSaja(h))!, t = tanggalSaja(h);
+    if (t == m.mulai && m.mulaiWaktu != null && w.index < m.mulaiWaktu!.index) return false;
+    if (t == m.selesai && m.selesaiWaktu != null && w.index >= m.selesaiWaktu!.index) return false;
+    return true;
+  }
+
   /// Alarm sholat hari [h] didiamkan. Berhenti sendiri setelah batasnya, supaya alarm tidak
   /// mati terus kalau lupa menandai selesai.
   bool alarmMatiPada(DateTime h) {
@@ -155,16 +216,63 @@ class Haid extends ChangeNotifier {
   ];
   int? get rataSiklus => _rata(siklus);
 
-  /// Baru ada setelah dua masa tercatat.
+  int get lamanya => rataLama ?? biasaLama;
+  int get jaraknya => rataSiklus ?? biasaJarak;
+
+  /// Kira-kira hari terakhir masa yang sedang berjalan.
+  DateTime? get kiraSelesai => berjalan == null ? null : tambahHari(berjalan!.mulai, lamanya - 1);
+
+  /// Berapa kali tiap keluhan muncul, dihitung per masa, dan hari ke berapa biasanya.
+  List<(String, int, List<int>)> get seringMuncul {
+    final kali = <String, Set<int>>{}, hari = <String, Map<int, int>>{};
+    for (final e in harian.entries) {
+      final h = DateTime.parse(e.key), m = masaPada(h);
+      if (m == null) continue;
+      for (final k in e.value.keluhan) {
+        (kali[k] ??= {}).add(m.id);
+        final n = selisihHari(m.mulai, h) + 1;
+        (hari[k] ??= {}).update(n, (x) => x + 1, ifAbsent: () => 1);
+      }
+    }
+    final urut = kali.keys.toList()..sort((a, b) => kali[b]!.length.compareTo(kali[a]!.length));
+    return [
+      for (final k in urut.take(4))
+        (
+          k,
+          kali[k]!.length,
+          ((hari[k]!.keys.toList()..sort((a, b) {
+                final u = hari[k]![b]!.compareTo(hari[k]![a]!);
+                return u != 0 ? u : a.compareTo(b);
+              }))
+              .take(2)
+              .toList()
+            ..sort()),
+        ),
+    ];
+  }
+
   PerkiraanHaid? get perkiraan {
-    final r = rataSiklus;
-    if (!nyala || r == null) return null;
+    if (!nyala || masa.isEmpty) return null;
     final s = siklus;
     final beda = s.length < 2 ? 0 : (s.reduce(max) - s.reduce(min)) / 2;
-    return PerkiraanHaid(tambahHari(masa.first.mulai, r), beda.ceil().clamp(2, 7));
+    return PerkiraanHaid(tambahHari(masa.first.mulai, jaraknya), beda.ceil().clamp(2, 7));
   }
 
   int get sisaPuasa => max(0, hutangPuasa - gantiPuasa.length);
+
+  /// Jadwal mengganti puasa di hari [h]. Hari yang dilarang berpuasa dilewati.
+  bool jadwalPuasa(DateTime h) =>
+      (sisaPuasa > 0 || gantiPuasa.contains(kunciTanggal(h))) &&
+      hariPuasa & (1 << (h.weekday - 1)) != 0 &&
+      !pada(h) &&
+      berjalan == null &&
+      !_tanpaQadha(h);
+
+  static bool _tanpaQadha(DateTime h) {
+    final (_, b, t) = hijriah(h);
+    // Kalendernya hitungan, bisa beda sehari dari penetapan. Jadi dilonggarkan sehari.
+    return b == 9 || (b == 10 && t <= 2) || (b == 12 && t >= 9 && t <= 14);
+  }
 
   // Perubahan ----------------------------------------------------------------
 
@@ -177,6 +285,29 @@ class Haid extends ChangeNotifier {
   Future<void> aturAlarmDiam(bool x) => _atur('haid_alarm', x ? null : '0');
   Future<void> aturIngatMulai(bool x) => _atur('haid_ingat_mulai', x ? null : '0');
   Future<void> aturIngatSelesai(bool x) => _atur('haid_ingat_selesai', x ? null : '0');
+  Future<void> aturSamar(bool x) => _atur('haid_samar', x ? null : '0');
+  Future<void> aturPin(bool x) => _atur('haid_pin', x ? '1' : null);
+  Future<void> aturLama(int n) => _atur('haid_lama', '${n.clamp(1, palingLama)}');
+  Future<void> aturJarak(int n) => _atur('haid_jarak', '${n.clamp(18, 60)}');
+  Future<void> aturHariPuasa(int n) => _atur('puasa_hari', '$n');
+
+  Future<void> catatAmalan(String nama) async {
+    final t = kunciTanggal(hariIni), b = {'tanggal': t, 'nama': nama};
+    amalan[t]?.contains(nama) ?? false ? await db.hapus('amalan', b) : await db.taruh('amalan', b);
+    await muat();
+  }
+
+  Future<void> hapusSemua() async {
+    await db.sekaligus((d) async {
+      for (final m in masa) {
+        await d.hapus('haid', 'id', m.id);
+      }
+      for (final t in harian.keys) {
+        await d.hapus('haid_harian', 'tanggal', t);
+      }
+    });
+    await muat();
+  }
 
   /// Alasan tanggalnya tidak bisa dipakai, atau null kalau bisa.
   String? tolak(DateTime mulai, DateTime? selesai, {int? id}) {
@@ -192,13 +323,21 @@ class Haid extends ChangeNotifier {
     return null;
   }
 
-  Future<void> simpanMasa(DateTime mulai, DateTime? selesai, {int? id}) async {
+  Future<void> simpanMasa(
+    DateTime mulai,
+    DateTime? selesai, {
+    int? id,
+    Waktu? mulaiWaktu,
+    Waktu? selesaiWaktu,
+  }) async {
     final salah = tolak(mulai, selesai, id: id);
     if (salah != null) throw ArgumentError(salah);
     await db.taruh('haid', {
       'id': ?id,
       'mulai': kunciTanggal(mulai),
+      'mulai_waktu': mulaiWaktu?.index,
       'selesai': selesai == null ? null : kunciTanggal(selesai),
+      'selesai_waktu': selesaiWaktu?.index,
     });
     await muat();
   }

@@ -59,7 +59,9 @@ class BasisData {
       CREATE TABLE haid (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         mulai TEXT NOT NULL,
-        selesai TEXT
+        mulai_waktu INTEGER,
+        selesai TEXT,
+        selesai_waktu INTEGER
       )''');
     await db.execute('''
       CREATE TABLE haid_harian (
@@ -70,6 +72,9 @@ class BasisData {
         isi TEXT NOT NULL
       )''');
     await db.execute('CREATE TABLE puasa_ganti (tanggal TEXT PRIMARY KEY)');
+    await db.execute(
+      'CREATE TABLE amalan (tanggal TEXT NOT NULL, nama TEXT NOT NULL, PRIMARY KEY (tanggal, nama))',
+    );
   }
 
   static Future<void> _versi4(Database db) => db.execute('''
@@ -159,7 +164,7 @@ class BasisData {
     'pengaturan', 'sholat_wajib', 'atur_alarm', 'sunnah', 'sunnah_catatan', 'rawatib', 'qadha', //
     'impian', 'tahapan', 'kebiasaan', 'kebiasaan_catatan', 'kegiatan', 'dompet', 'transaksi', //
     'tetap', 'talangan', 'belanja', 'gerakan', 'latihan', 'libur', 'berat', 'curah', 'fokus', //
-    'foto', 'foto_nota', 'haid', 'haid_harian', 'puasa_ganti',
+    'foto', 'foto_nota', 'haid', 'haid_harian', 'puasa_ganti', 'amalan',
   ];
 
   static Future<void> _versi1(Database db) async {

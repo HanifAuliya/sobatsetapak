@@ -168,7 +168,11 @@ class _TulisCurahState extends State<TulisCurah> {
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: bayangan,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

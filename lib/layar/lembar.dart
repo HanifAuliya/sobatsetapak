@@ -7,7 +7,7 @@ Future<T?> bukaLembar<T>(BuildContext context, String judulnya, Widget isinya) =
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Warna.dasar,
+      backgroundColor: Warna.latar,
       barrierColor: const Color(0xA8081C17),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),

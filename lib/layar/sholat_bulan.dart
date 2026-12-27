@@ -8,6 +8,8 @@ import '../data/jadwal.dart';
 import '../data/kebiasaan.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'gambar.dart';
+import 'haid.dart';
 import 'impian.dart';
 import 'lembar.dart';
 import 'sholat.dart';
@@ -46,10 +48,11 @@ class _LayarTrackerState extends State<LayarTracker> {
         ? urut[0]
         : null;
     final lewat = hari.fold(0, (x, h) {
-      if (p.haid.pada(h)) return x + p.sholatTercatat(h);
       final j = h == p.hariIni ? p.jadwal(h) : null;
       return x +
-          (j == null ? 5 : Waktu.values.where((w) => !j.masuk[w]!.isAfter(p.sekarang())).length);
+          Waktu.values
+              .where((w) => p.dihitung(h, w) && !(j?.masuk[w]!.isAfter(p.sekarang()) ?? false))
+              .length;
     });
     return [
       NavBulan(_bulan, p.hariIni, (x) => setState(() => _bulan = x)),
@@ -73,10 +76,23 @@ class _LayarTrackerState extends State<LayarTracker> {
       Kalender(
         _bulan,
         p.hariIni,
-        warna: (h) => warnaTingkat(_awal(h), 5),
+        warna: (h) => p.haid.pada(h) && p.sholatTercatat(h) == 0
+            ? (Warna.haid, Colors.white)
+            : warnaTingkat(_awal(h), 5),
         tap: (h) => bukaLembar<void>(context, tanggalPanjang(h), IsiHari(p, h)),
         arti: ('0', '5 awal waktu'),
       ),
+      if (hari.any(p.haid.pada)) ...[
+        const SizedBox(height: 12),
+        Kartu([
+          BarisNilai(
+            'Libur',
+            '${hari.where(p.haid.pada).length} hari',
+            ket: 'Tidak mengurangi nilaimu',
+            lambang: const (Gambar.tetes, Warna.haidMuda),
+          ),
+        ]),
+      ],
       const SubJudul('Per waktu'),
       Kotak(
         Column(
@@ -161,7 +177,7 @@ class IsiHari extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final w in Waktu.values)
-            if (j == null || !j.masuk[w]!.isAfter(p.sekarang())) ...[
+            if (p.dihitung(hari, w) && (j == null || !j.masuk[w]!.isAfter(p.sekarang()))) ...[
               Text(w.nama(hari), style: isi(16, tebal: 700)),
               const SizedBox(height: 6),
               PilihStatus(
@@ -170,6 +186,8 @@ class IsiHari extends StatelessWidget {
                 latar: Colors.white,
               ),
             ],
+          if (Waktu.values.any((w) => !p.dihitung(hari, w)))
+            const Keterangan('Hari ini ada waktu yang libur, jadi tidak perlu diisi.'),
           TombolBesar('Selesai', tap: () => Navigator.pop(context)),
         ],
       );
@@ -389,21 +407,36 @@ class _LayarSunnahState extends State<LayarSunnah> {
             (Warna.hijauTua, 'Dikerjakan'),
             (_kosong, 'Kosong'),
             (Colors.white, 'Belum harinya'),
+            (Warna.haidMuda, 'Libur'),
           ])
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 18,
-                  height: 12,
-                  decoration: BoxDecoration(color: w, borderRadius: BorderRadius.circular(4)),
-                ),
-                const SizedBox(width: 6),
-                Text(t, style: isi(13, warna: Warna.teksRedup)),
-              ],
-            ),
+            if (w != Warna.haidMuda || p.haid.nyala)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 18,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: w,
+                      borderRadius: BorderRadius.circular(4),
+                      border: w == Colors.white
+                          ? Border.all(color: Warna.tepi)
+                          : w == Warna.haidMuda
+                          ? Border.all(color: Warna.haid, width: 1.2)
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(t, style: isi(13, warna: Warna.teksRedup)),
+                ],
+              ),
         ],
       ),
+      if ([for (var i = 0; i < 7; i++) tambahHari(_senin, i)].where(p.haid.pada).length case final m
+          when m > 0) ...[
+        const SizedBox(height: 14),
+        KartuLibur(p, judulnya: '$m hari libur minggu ini', ket: 'Tidak dihitung kosong'),
+      ],
       const SizedBox(height: 18),
       SubJudul(
         _sebutTanggal(_h, p.hariIni),
@@ -436,6 +469,7 @@ class _LayarSunnahState extends State<LayarSunnah> {
     final ada = p.semuaSunnah[kunciTanggal(h)] ?? const <int>{};
     final raw = adaRawatib && !nanti ? jumlahRawatib(p, h) : 0;
     final n = d.where((s) => ada.contains(s.id)).length + (raw > 0 ? 1 : 0);
+    final libur = !nanti && p.haid.pada(h);
     Widget blok(bool sudah, [String teks = '']) => Container(
       height: 30,
       margin: const EdgeInsets.only(bottom: 4),
@@ -445,8 +479,15 @@ class _LayarSunnahState extends State<LayarSunnah> {
             ? Colors.white
             : sudah
             ? Warna.hijauTua
+            : libur
+            ? Warna.haidMuda
             : _kosong,
         borderRadius: BorderRadius.circular(8),
+        border: nanti
+            ? Border.all(color: Warna.tepi, width: 1.5)
+            : libur && !sudah
+            ? Border.all(color: Warna.haid, width: 1.5)
+            : null,
       ),
       child: Text(teks, style: isi(13, tebal: 700, warna: Colors.white)),
     );
@@ -512,9 +553,15 @@ class _LayarSunnahState extends State<LayarSunnah> {
         Kalender(
           _bulan,
           p.hariIni,
-          warna: (h) => ada(h) ? (Warna.hijauTua, Colors.white) : (kotakKosong, Warna.teks),
+          warna: (h) => ada(h)
+              ? (Warna.hijauTua, Colors.white)
+              : p.haid.pada(h)
+              ? (Warna.haidMuda, Warna.teks)
+              : (kotakKosong, Warna.teks),
           tap: (h) => p.catatSunnah(s.id, hari: h),
-          kepala: '${s.nama} ${hari.where(ada).length} dari ${hari.length} hari',
+          kepala:
+              '${s.nama} ${hari.where(ada).length} dari '
+              '${hari.where((h) => !p.haid.pada(h) || ada(h)).length} hari',
         ),
         const Keterangan('Ketuk tanggal untuk menandai atau membatalkan.'),
       ],

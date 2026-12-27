@@ -5,6 +5,8 @@ import '../data/kebiasaan.dart';
 import '../data/uang.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'alam.dart';
+import 'gambar.dart';
 import 'popup.dart';
 
 const namaBulan = [
@@ -62,7 +64,15 @@ class TombolBulat extends StatelessWidget {
   final Color latar;
 
   @override
-  Widget build(BuildContext context) => IconButton.filled(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      boxShadow: latar == Colors.white && tap != null ? bayangan : null,
+    ),
+    child: _tombol(),
+  );
+
+  Widget _tombol() => IconButton.filled(
     tooltip: nama,
     onPressed: tap,
     style: IconButton.styleFrom(
@@ -234,66 +244,72 @@ class KartuHijau extends StatelessWidget {
     final kecil = muda ? Warna.teks : redup;
     final teks = muda ? Warna.teks : Colors.white;
     return Container(
-      padding: const EdgeInsets.all(22),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: muda ? Warna.hijauMuda : Warna.hijauTua,
         borderRadius: BorderRadius.circular(28),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(atas, style: isi(15, warna: kecil)),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              besar,
-              style: judul(
-                44,
-                tebal: 800,
-                warna: sorot ? Warna.kuning : teks,
-              ).copyWith(letterSpacing: -0.9, height: 1.14),
-            ),
-          ),
-          if (bawah != null) ...[
-            const SizedBox(height: 4),
-            Text(bawah!, style: isi(15, warna: kecil)),
-          ],
-          if (isinya != null) ...[const SizedBox(height: 14), isinya!],
-          if (baris.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Divider(height: 1, color: muda ? const Color(0xFF7DBFA8) : Warna.hijau),
-            const SizedBox(height: 14),
-            if (baris.length == 1)
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(baris.first.$1, style: isi(15, warna: kecil)),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(baris.first.$2, style: isi(19, tebal: 700, warna: teks)),
-                ],
-              )
-            else
-              Row(
-                children: [
-                  for (final (n, v) in baris)
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(n, style: isi(14, warna: kecil)),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(v, style: isi(18, tebal: 700, warna: teks)),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
+      child: CustomPaint(
+        painter: muda ? null : const BukitKartu(),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(atas, style: isi(15, warna: kecil)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  besar,
+                  style: judul(
+                    44,
+                    tebal: 800,
+                    warna: sorot ? Warna.kuning : teks,
+                  ).copyWith(letterSpacing: -0.9, height: 1.14),
+                ),
               ),
-          ],
-        ],
+              if (bawah != null) ...[
+                const SizedBox(height: 4),
+                Text(bawah!, style: isi(15, warna: kecil)),
+              ],
+              if (isinya != null) ...[const SizedBox(height: 14), isinya!],
+              if (baris.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Divider(height: 1, color: muda ? const Color(0xFF7DBFA8) : Warna.hijau),
+                const SizedBox(height: 14),
+                if (baris.length == 1)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(baris.first.$1, style: isi(15, warna: kecil)),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(baris.first.$2, style: isi(19, tebal: 700, warna: teks)),
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      for (final (n, v) in baris)
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(n, style: isi(14, warna: kecil)),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(v, style: isi(18, tebal: 700, warna: teks)),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -309,7 +325,11 @@ class Kotak extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(color: warna, borderRadius: BorderRadius.circular(22)),
+    decoration: BoxDecoration(
+      color: warna,
+      borderRadius: BorderRadius.circular(22),
+      boxShadow: warna == Colors.white ? bayangan : null,
+    ),
     child: anak,
   );
 }
@@ -377,7 +397,8 @@ class Palang extends StatelessWidget {
 
 /// Kotak kecil berwarna dengan artinya.
 class Tanda extends StatelessWidget {
-  const Tanda(this.warna, this.nama, {super.key});
+  const Tanda(this.warna, this.nama, {super.key, this.tepi});
+  final Color? tepi;
   final Color warna;
   final String nama;
 
@@ -388,7 +409,11 @@ class Tanda extends StatelessWidget {
       Container(
         width: 12,
         height: 12,
-        decoration: BoxDecoration(color: warna, borderRadius: BorderRadius.circular(4)),
+        decoration: BoxDecoration(
+          color: warna,
+          borderRadius: BorderRadius.circular(4),
+          border: tepi == null ? null : Border.all(color: tepi!),
+        ),
       ),
       const SizedBox(width: 6),
       Text(nama, style: isi(14, warna: Warna.teksRedup)),
@@ -398,7 +423,16 @@ class Tanda extends StatelessWidget {
 
 /// Nama di kiri, nilai di kanan.
 class BarisNilai extends StatelessWidget {
-  const BarisNilai(this.nama, this.nilai, {super.key, this.ket = '', this.tap, this.kanan});
+  const BarisNilai(
+    this.nama,
+    this.nilai, {
+    super.key,
+    this.ket = '',
+    this.tap,
+    this.kanan,
+    this.lambang,
+  });
+  final Lambang? lambang;
   final String nama, nilai, ket;
   final VoidCallback? tap;
   final Widget? kanan;
@@ -412,6 +446,7 @@ class BarisNilai extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
+            if (lambang case (final g, final w)) ...[UbinGambar(g, w), const SizedBox(width: 12)],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -539,9 +574,10 @@ class BarisAtur extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(width: 10),
         _tombol('Kurangi $nama', Bentuk.kurang, kurang),
         ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 54),
+          constraints: const BoxConstraints(minWidth: 62),
           child: Text(nilai, textAlign: TextAlign.center, style: isi(16, tebal: 700)),
         ),
         _tombol('Tambah $nama', Bentuk.tambah, tambah),
@@ -629,13 +665,17 @@ class IsianUang extends StatelessWidget {
 }
 
 class NavBulan extends StatelessWidget {
-  const NavBulan(this.bulan, this.hariIni, this.geser, {super.key});
+  const NavBulan(this.bulan, this.hariIni, this.geser, {super.key, this.depan = false});
+
+  /// Boleh melihat dua bulan ke depan.
+  final bool depan;
   final DateTime bulan, hariIni;
   final ValueChanged<DateTime> geser;
 
   @override
   Widget build(BuildContext context) {
-    final terakhir = bulan.year == hariIni.year && bulan.month == hariIni.month;
+    final ujung = DateTime(hariIni.year, hariIni.month + (depan ? 2 : 0));
+    final terakhir = !bulan.isBefore(ujung);
     return Row(
       children: [
         TombolBulat(
@@ -685,7 +725,11 @@ class Kalender extends StatelessWidget {
     this.kaki = '',
     this.kepala = '',
     this.putus,
+    this.kira,
   });
+
+  /// Perkiraan di hari yang belum datang, merah muda bergaris putus.
+  final bool Function(DateTime)? kira;
 
   /// Jadwal yang belum dikerjakan, digambar bergaris putus.
   final bool Function(DateTime)? putus;
@@ -706,7 +750,11 @@ class Kalender extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      boxShadow: bayangan,
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -764,7 +812,12 @@ class Kalender extends StatelessWidget {
 
   Widget _kotak(DateTime h) {
     final nanti = h.isAfter(hariIni);
-    final (latar, teks) = nanti ? (Colors.white, Warna.teksRedup) : warna(h);
+    final mungkin = nanti && (kira?.call(h) ?? false);
+    final (latar, teks) = mungkin
+        ? (Warna.haidMuda, Warna.teks)
+        : nanti
+        ? (Colors.white, Warna.teksRedup)
+        : warna(h);
     final bentuk = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(13),
       side: h == (dipilih ?? hariIni)
@@ -778,13 +831,17 @@ class Kalender extends StatelessWidget {
         customBorder: bentuk,
         onTap: nanti || tap == null ? null : () => tap!(h),
         child: CustomPaint(
-          painter: putus?.call(h) ?? false ? const _TepiPutus() : null,
+          painter: mungkin
+              ? const _TepiPutus(Warna.haid)
+              : putus?.call(h) ?? false
+              ? const _TepiPutus()
+              : null,
           child: Center(
             child:
                 (nanti ? null : isinya?.call(h)) ??
                 Text(
                   '${h.day}',
-                  style: isi(15, tebal: nanti ? 400 : 700, warna: teks),
+                  style: isi(15, tebal: nanti && !mungkin ? 400 : 700, warna: teks),
                 ),
           ),
         ),
@@ -840,7 +897,8 @@ class Petak extends StatelessWidget {
 }
 
 class BarisSakelar extends StatelessWidget {
-  const BarisSakelar(this.nama, this.ket, this.nilai, this.ubah, {super.key});
+  const BarisSakelar(this.nama, this.ket, this.nilai, this.ubah, {super.key, this.besar = false});
+  final bool besar;
   final String nama, ket;
   final bool nilai;
   final ValueChanged<bool> ubah;
@@ -856,8 +914,8 @@ class BarisSakelar extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(nama, style: isi(16, tebal: 700)),
-                Text(ket, style: isi(14, warna: Warna.teksRedup)),
+                Text(nama, style: besar ? judul(23) : isi(16, tebal: 700)),
+                Text(ket, style: besar ? isi(15) : isi(14, warna: Warna.teksRedup)),
               ],
             ),
           ),
@@ -882,14 +940,15 @@ class BarisSakelar extends StatelessWidget {
 }
 
 class _TepiPutus extends CustomPainter {
-  const _TepiPutus();
+  const _TepiPutus([this.warna = const Color(0xFF6E8A80)]);
+  final Color warna;
 
   @override
   void paint(Canvas c, Size s) {
     final jalur = Path()
       ..addRRect(RRect.fromRectAndRadius((Offset.zero & s).deflate(1), const Radius.circular(12)));
     final cat = Paint()
-      ..color = const Color(0xFF6E8A80)
+      ..color = warna
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6;
     for (final m in jalur.computeMetrics()) {
@@ -900,12 +959,21 @@ class _TepiPutus extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TepiPutus l) => false;
+  bool shouldRepaint(_TepiPutus l) => l.warna != warna;
 }
 
 /// Lingkaran kemajuan dengan isi di tengahnya.
 class Cincin extends StatelessWidget {
-  const Cincin(this.nilai, this.warna, this.dasar, this.anak, {super.key, this.ukuran = 270});
+  const Cincin(
+    this.nilai,
+    this.warna,
+    this.dasar,
+    this.anak, {
+    super.key,
+    this.ukuran = 270,
+    this.tebal = 18,
+  });
+  final double tebal;
   final double nilai, ukuran;
   final Color warna, dasar;
   final Widget anak;
@@ -914,9 +982,9 @@ class Cincin extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox.square(
     dimension: ukuran,
     child: CustomPaint(
-      painter: _Cincin(nilai.isFinite ? nilai.clamp(0, 1) : 0, warna, dasar),
+      painter: _Cincin(nilai.isFinite ? nilai.clamp(0, 1) : 0, warna, dasar, tebal),
       child: Padding(
-        padding: const EdgeInsets.all(34),
+        padding: EdgeInsets.all(tebal + ukuran * 0.06),
         child: Center(
           child: FittedBox(fit: BoxFit.scaleDown, child: anak),
         ),
@@ -926,17 +994,17 @@ class Cincin extends StatelessWidget {
 }
 
 class _Cincin extends CustomPainter {
-  const _Cincin(this.nilai, this.warna, this.dasar);
-  final double nilai;
+  const _Cincin(this.nilai, this.warna, this.dasar, this.tebal);
+  final double nilai, tebal;
   final Color warna, dasar;
 
   @override
   void paint(Canvas c, Size s) {
-    final kotak = (Offset.zero & s).deflate(9);
+    final kotak = (Offset.zero & s).deflate(tebal / 2);
     final cat = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 18;
+      ..strokeWidth = tebal;
     c.drawOval(kotak, cat..color = dasar);
     if (nilai > 0) c.drawArc(kotak, -1.5708, nilai * 6.2832, false, cat..color = warna);
   }

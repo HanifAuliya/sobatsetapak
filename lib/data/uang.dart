@@ -198,7 +198,7 @@ class Belanja {
 /// Semua catatan uang. Saldo dan sisa aman selalu dihitung dari transaksi.
 /// Kalau tanggal gajian jatuh di Sabtu atau Minggu. Libur nasional tidak dihitung.
 enum AkhirPekan {
-  tetap('Tetap di tanggalnya'),
+  tetap('Tetap'),
   maju('Maju ke Jumat'),
   mundur('Mundur ke Senin');
 
@@ -212,7 +212,7 @@ enum AkhirPekan {
   }
 }
 
-String sebutTanggalGajian(int n) => n >= 31 ? 'Hari terakhir bulan' : 'Tanggal $n';
+String sebutTanggalGajian(int n) => n == 0 ? 'Hari terakhir bulan' : 'Tanggal $n';
 
 DateTime tambahJam(DateTime h, int jam) => DateTime(h.year, h.month, h.day, jam);
 
@@ -237,6 +237,9 @@ class Uang extends ChangeNotifier {
   /// Gaji dicatat sendiri mulai gajian pada atau setelah tanggal ini. Null berarti ditanya dulu.
   DateTime? otomatisSejak;
   int? dompetGaji;
+
+  /// Diingatkan berapa hari sebelum gajian. Null berarti tidak.
+  int? ingatGajian = 0;
   List<int> pembagian = [50, 20, 20, 10];
   int targetInfaq = 20000;
   Map<String, int> anggaran = {};
@@ -253,6 +256,11 @@ class Uang extends ChangeNotifier {
       null => null,
     };
     dompetGaji = int.tryParse(a['gajian_dompet'] ?? '');
+    ingatGajian = switch (a['gajian_ingat']) {
+      'mati' => null,
+      final n? => int.parse(n),
+      null => 0,
+    };
     pembagian = (a['pembagian'] ?? '50,20,20,10').split(',').map(int.parse).toList();
     targetInfaq = int.parse(a['infaq_target'] ?? '20000');
     anggaran = {
@@ -305,9 +313,15 @@ class Uang extends ChangeNotifier {
 
   // Hitungan ---------------------------------------------------------------
 
-  /// Tanggal 31 sekaligus berarti hari terakhir bulan.
+  /// Nol berarti hari terakhir bulan.
   DateTime _gajianBulan(int tahun, int bulan) => akhirPekan.geser(
-    DateTime(tahun, bulan, min(tanggalGajian, DateTime(tahun, bulan + 1, 0).day)),
+    DateTime(
+      tahun,
+      bulan,
+      tanggalGajian == 0
+          ? DateTime(tahun, bulan + 1, 0).day
+          : min(tanggalGajian, DateTime(tahun, bulan + 1, 0).day),
+    ),
   );
 
   /// Dimulai dari sebulan sebelumnya, karena geseran akhir pekan bisa menyeberang bulan.
@@ -320,13 +334,18 @@ class Uang extends ChangeNotifier {
           .firstWhere((g) => !g.isAfter(t));
 
   /// Beberapa gajian sesudah hari ini, dengan aturan yang sedang dipilih atau yang dicoba.
-  List<DateTime> gajianBerikutnya(int n, {int? tanggal, AkhirPekan? aturan}) {
+  List<DateTime> gajianBerikutnya(
+    int n, {
+    int? tanggal,
+    AkhirPekan? aturan,
+    bool mulaiHariIni = false,
+  }) {
     final u = Uang(db, sekarang)
       ..tanggalGajian = tanggal ?? tanggalGajian
       ..akhirPekan = aturan ?? akhirPekan;
     final h = <DateTime>[];
     while (h.length < n) {
-      h.add(u._gajianSesudah(h.isEmpty ? hariIni : h.last));
+      h.add(u._gajianSesudah(h.isEmpty ? tambahHari(hariIni, mulaiHariIni ? -1 : 0) : h.last));
     }
     return h;
   }
@@ -510,7 +529,9 @@ class Uang extends ChangeNotifier {
     required AkhirPekan aturan,
     required bool otomatis,
     int? dompetnya,
+    int? ingat = 0,
   }) async {
+    await _atur('gajian_ingat', ingat ?? 'mati');
     await _atur('gajian_tanggal', tanggal);
     await _atur('gajian_akhir_pekan', aturan.name);
     await _atur('gajian_dompet', dompetnya);

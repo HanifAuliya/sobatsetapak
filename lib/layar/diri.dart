@@ -7,6 +7,7 @@ import '../pengendali.dart';
 import '../tema.dart';
 import 'curah.dart';
 import 'foto_impian.dart';
+import 'gambar.dart';
 import 'impian.dart';
 import 'kebiasaan.dart';
 import 'latihan.dart';
@@ -44,6 +45,7 @@ class LayarDiri extends StatelessWidget {
                 'Buat kebiasaan baru',
                 'Belajar, mengaji, tidur awal',
                 () => bukaFormKebiasaan(context, p),
+                lambang: const (Gambar.tambah, Warna.ubinAbu),
               ),
             ]),
             const SizedBox(height: 14),
@@ -52,11 +54,13 @@ class LayarDiri extends StatelessWidget {
                 'Perkembangan badan',
                 'Rekor dan kalender latihan',
                 () => buka(context, LayarBadan(p)),
+                lambang: const (Gambar.barbel, Warna.ubinOranye),
               ),
               BarisMenu(
                 'Tulisanku',
                 tulisan == 0 ? 'Belum ada bulan ini' : '$tulisan malam bulan ini',
                 () => buka(context, LayarCurah(p)),
+                lambang: const (Gambar.pena, Warna.ubinKuning),
               ),
             ]),
             const SubJudul('Impian utama'),
@@ -155,6 +159,9 @@ class LayarDiri extends StatelessWidget {
       ].join(', '),
       () => bukaKebiasaan(context, p, k.id!),
       kanan: n == 0 ? '' : '$n hari',
+      lambang: k.belajar
+          ? const (Gambar.buku, Warna.ubinHijau)
+          : const (Gambar.bulan, Warna.ubinKuning),
     );
   }
 }

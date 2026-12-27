@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +9,10 @@ import '../data/uang.dart';
 import '../pengendali.dart';
 import '../tema.dart';
 import 'belajar.dart';
+import 'alam.dart';
 import 'catat_uang.dart';
+import 'gambar.dart';
+import 'haid.dart';
 import 'catatan.dart';
 import 'curah.dart';
 import 'foto_impian.dart';
@@ -112,8 +114,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
         final baris = <(DateTime, Widget)>[
           if (jadwal != null)
             for (final w in Waktu.values)
-              if (!p.haid.sedang || p.catatan.containsKey('$tgl/${w.index}'))
-                (jadwal.masuk[w]!, _sholat(w, jadwal.masuk[w]!)),
+              if (p.dihitung(h, w)) (jadwal.masuk[w]!, _sholat(w, jadwal.masuk[w]!)),
           for (final k in p.kebiasaanHariIni)
             (k.jamnya(h, jadwal) ?? tambahHari(h, 1), _kebiasaan(k)),
           for (final k in p.diri.kegiatanPada(h))
@@ -124,18 +125,28 @@ class _LayarHariIniState extends State<LayarHariIni> {
               _kegiatan(k),
             ),
           if (_adaLatihan) (DateTime(h.year, h.month, h.day, 16, 30), _latihan()),
+          if (p.haid.sedang)
+            for (final (i, a) in amalanHaid.indexed)
+              (DateTime(h.year, h.month, h.day, 6, i), _amalan(a)),
+          if (p.haid.jadwalPuasa(h)) (DateTime(h.year, h.month, h.day, 4, 30), _puasa()),
           (DateTime(h.year, h.month, h.day, 21, 30), _curah()),
         ]..sort((a, b) => a.$1.compareTo(b.$1));
         final kegiatan = p.diri.kegiatanPada(h);
+        final amalan = p.haid.sedang ? amalanHaid : const <Amalan>[];
+        final sudahAmalan = p.haid.amalan[tgl] ?? const <String>{};
         final selesai =
             p.sholatTercatat(h) +
             p.kebiasaanHariIni.where((k) => p.hasil.containsKey(k.id)).length +
             kegiatan.where((k) => k.selesai).length +
             (p.diri.sudahLatihan(h) ? 1 : 0) +
+            amalan.where((a) => sudahAmalan.contains(a.$1)).length +
+            (p.haid.jadwalPuasa(h) && p.haid.gantiPuasa.contains(tgl) ? 1 : 0) +
             (p.diri.curah.containsKey(tgl) ? 1 : 0);
         final total =
             1 +
             p.wajibDihitung(h) +
+            amalan.length +
+            (p.haid.jadwalPuasa(h) ? 1 : 0) +
             p.kebiasaanHariIni.length +
             kegiatan.length +
             (_adaLatihan ? 1 : 0);
@@ -190,7 +201,8 @@ class _LayarHariIniState extends State<LayarHariIni> {
             if (p.lokasi == null)
               Sambutan(() => bukaLembar<void>(context, 'Lokasi', PilihLokasi(p)))
             else
-              _Puncak(selesai, total),
+              _Puncak(Langit.pada(p.sekarang(), jadwal), selesai, total, libur: p.haid.sedang),
+            if (p.haid.berjalan != null) ...[const SizedBox(height: 12), KartuLibur(p)],
             if (nyala(BagianUtama.catatan)) ..._catatan(),
             if (nyala(BagianUtama.uang)) ..._uang(),
             if (nyala(BagianUtama.jadwal)) ...[
@@ -340,6 +352,35 @@ class _LayarHariIniState extends State<LayarHariIni> {
     );
   }
 
+  Widget _amalan(Amalan a) {
+    final sudah = p.haid.amalan[kunciTanggal(p.hariIni)]?.contains(a.$1) ?? false;
+    return _Baris(
+      nama: a.$2,
+      ket: a.$3,
+      selesai: sudah,
+      kiri: true,
+      gambar: a.$4,
+      label: sudah ? 'Beres' : 'Selesai',
+      warna: sudah ? Warna.kuning : null,
+      tap: () => p.haid.catatAmalan(a.$1),
+    );
+  }
+
+  Widget _puasa() {
+    final sudah = p.haid.gantiPuasa.contains(kunciTanggal(p.hariIni));
+    return _Baris(
+      nama: 'Puasa qadha',
+      ket: 'Sisa ${p.haid.sisaPuasa} hari',
+      selesai: sudah,
+      kiri: false,
+      gambar: const (Gambar.ulang, Warna.ubinKuning),
+      label: sudah ? 'Beres' : 'Selesai',
+      warna: sudah ? Warna.kuning : null,
+      buka: () => buka(context, LayarQadhaPuasa(p)),
+      tap: () => p.haid.catatGantiPuasa(p.hariIni, !sudah),
+    );
+  }
+
   Widget _kegiatan(Kegiatan k) => _Baris(
     nama: k.nama,
     ket: k.menit == null ? 'Kapan saja' : 'Jam ${jamMenit(k.menit!)}',
@@ -373,6 +414,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
       ket: 'Sebelum tidur',
       selesai: c != null,
       kiri: false,
+      gambar: p.haid.sedang ? const (Gambar.pena, Warna.ubinKuning) : null,
       label: c == null ? 'Tulis' : 'Beres',
       warna: c == null ? null : Warna.kuning,
       buka: () => buka(context, LayarCurah(p)),
@@ -500,7 +542,11 @@ class _Baris extends StatelessWidget {
     required this.tap,
     this.buka,
     this.pilihan,
+    this.gambar,
   });
+
+  /// Pengganti jejak di depan namanya.
+  final Lambang? gambar;
   final String nama, ket;
   final bool selesai, kiri;
 
@@ -519,13 +565,19 @@ class _Baris extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 64),
         child: Row(
           children: [
-            SizedBox(
-              width: 22,
-              height: 30,
-              child: CustomPaint(
-                painter: _Tapak(selesai ? Warna.kuning : const Color(0xFFC3D3C9), kiri ? -14 : 14),
+            if (gambar case (final g, final w))
+              UbinGambar(g, w)
+            else
+              SizedBox(
+                width: 22,
+                height: 30,
+                child: CustomPaint(
+                  painter: _Tapak(
+                    selesai ? Warna.kuning : const Color(0xFFC3D3C9),
+                    kiri ? -14 : 14,
+                  ),
+                ),
               ),
-            ),
             const SizedBox(width: 12),
             Expanded(
               child: InkWell(
@@ -561,18 +613,6 @@ class _Baris extends StatelessWidget {
   );
 }
 
-void _gambarTapak(Canvas c, Offset o, double derajat, double skala, Color warna) {
-  final cat = Paint()..color = warna;
-  c
-    ..save()
-    ..translate(o.dx, o.dy)
-    ..rotate(derajat * pi / 180)
-    ..scale(skala)
-    ..drawOval(Rect.fromCenter(center: const Offset(0, -4), width: 11, height: 16), cat)
-    ..drawOval(Rect.fromCenter(center: const Offset(0, 9), width: 8, height: 8), cat)
-    ..restore();
-}
-
 class _Tapak extends CustomPainter {
   _Tapak(this.warna, this.putar);
   final Color warna;
@@ -580,7 +620,7 @@ class _Tapak extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) =>
-      _gambarTapak(c, Offset(s.width / 2, s.height / 2), putar, 1.1, warna);
+      gambarTapak(c, Offset(s.width / 2, s.height / 2), putar, 1.1, warna);
 
   @override
   bool shouldRepaint(_Tapak l) => l.warna != warna;
@@ -626,7 +666,9 @@ class _Lonceng extends StatelessWidget {
 }
 
 class _Puncak extends StatelessWidget {
-  const _Puncak(this.selesai, this.total);
+  const _Puncak(this.langit, this.selesai, this.total, {this.libur = false});
+  final Langit langit;
+  final bool libur;
   final int selesai, total;
 
   @override
@@ -635,7 +677,7 @@ class _Puncak extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(color: Warna.hijauTua, borderRadius: BorderRadius.circular(28)),
     child: CustomPaint(
-      painter: _Bukit(selesai, total),
+      painter: Pemandangan(langit, selesai: selesai, total: total),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 20, 110, 0),
         child: Column(
@@ -648,81 +690,14 @@ class _Puncak extends StatelessWidget {
                   ? 'Sampai puncak. Besok lanjut lagi.'
                   : selesai == 0
                   ? 'Mulai dari satu tapak dulu.'
+                  : libur
+                  ? 'Tapak tetap jalan selama libur.'
                   : 'Tinggal ${total - selesai} lagi ke puncak.',
-              style: isi(15, warna: const Color(0xFFCFE3DA)),
+              style: isi(15, warna: const Color(0xFFF1F5F0)),
             ),
           ],
         ),
       ),
     ),
   );
-}
-
-class _Bukit extends CustomPainter {
-  _Bukit(this.selesai, this.total);
-  final int selesai, total;
-
-  @override
-  void paint(Canvas c, Size s) {
-    c
-      ..scale(s.width / 350, s.height / 256)
-      ..translate(0, -40)
-      ..drawPath(
-        Path()
-          ..moveTo(0, 206)
-          ..cubicTo(80, 186, 170, 106, 265, 104)
-          ..cubicTo(300, 104, 326, 126, 350, 142)
-          ..lineTo(350, 296)
-          ..lineTo(0, 296)
-          ..close(),
-        Paint()..color = Warna.hijau,
-      );
-    final jalan = Path()
-      ..moveTo(-10, 286)
-      ..cubicTo(120, 282, 214, 268, 200, 236)
-      ..cubicTo(186, 204, 112, 204, 150, 178)
-      ..cubicTo(188, 152, 246, 160, 262, 112);
-    c.drawPath(
-      jalan,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 24
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFF3A8A70),
-    );
-    final puncak = selesai == total;
-    c
-      ..drawLine(
-        const Offset(264, 112),
-        const Offset(264, 64),
-        Paint()
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round
-          ..color = Colors.white,
-      )
-      ..drawPath(
-        Path()
-          ..moveTo(266, 64)
-          ..lineTo(296, 74)
-          ..lineTo(266, 85)
-          ..close(),
-        Paint()..color = puncak ? Warna.kuning : Colors.white,
-      );
-    final m = jalan.computeMetrics().first;
-    // Tapak mengecil kalau kegiatannya banyak, supaya tidak bertumpuk.
-    final skala = min(1.0, 9 / total);
-    for (var i = 0; i < total; i++) {
-      final t = m.getTangentForOffset(34 + (m.length - 64) * i / max(1, total - 1))!;
-      _gambarTapak(
-        c,
-        t.position,
-        atan2(t.vector.dy, t.vector.dx) * 180 / pi + 90,
-        skala,
-        i < selesai ? Warna.kuning : Warna.teks,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Bukit l) => l.selesai != selesai || l.total != total;
 }

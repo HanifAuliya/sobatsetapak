@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../pengendali.dart';
 import '../tema.dart';
 import 'diri.dart';
+import 'gambar.dart';
+import 'haid.dart';
 import 'hari_ini.dart';
 import 'sampai_besok.dart';
 import 'setapak.dart';
@@ -24,6 +26,7 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _cekLama());
   }
 
   @override
@@ -35,7 +38,11 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
   // Izin dan catatan dari tombol alarm bisa berubah selagi aplikasi di belakang.
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) widget.p.muat();
+    if (s == AppLifecycleState.resumed) widget.p.muat().then((_) => _cekLama());
+  }
+
+  void _cekLama() {
+    if (mounted && (ModalRoute.isCurrentOf(context) ?? true)) tanyaKelamaan(context, widget.p);
   }
 
   @override
@@ -59,36 +66,67 @@ class _BerandaState extends State<Beranda> with WidgetsBindingObserver {
         LayarSetapak(widget.p),
       ],
     ),
-    bottomNavigationBar: Material(
-      color: Colors.white,
+    bottomNavigationBar: DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(color: Color(0x0F0F3D33), offset: Offset(0, -8), blurRadius: 24),
+          BoxShadow(color: Warna.garis, offset: Offset(0, -1)),
+        ],
+      ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Row(
-            children: [
-              for (final (i, n) in ['Hari ini', 'Sholat', 'Uang', 'Diri', 'Setapak'].indexed)
-                Expanded(
-                  child: Semantics(
-                    selected: i == _i,
-                    child: TextButton(
-                      onPressed: () => setState(() => _i = i),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        backgroundColor: i == _i ? Warna.kuning : null,
-                        foregroundColor: i == _i ? Warna.teks : Warna.teksRedup,
-                      ),
-                      child: FittedBox(
-                        child: Text(n, style: isi(14, tebal: i == _i ? 700 : 600)),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            children: [for (final (i, (n, g)) in _menu.indexed) Expanded(child: _tombol(i, n, g))],
           ),
         ),
       ),
     ),
   );
+
+  static const _menu = [
+    ('Hari ini', Gambar.matahari),
+    ('Sholat', Gambar.masjid),
+    ('Uang', Gambar.dompet),
+    ('Diri', Gambar.orang),
+    ('Setapak', Gambar.gunung),
+  ];
+
+  Widget _tombol(int i, String n, Gambar g) {
+    final aktif = i == _i;
+    final warna = aktif ? Warna.teks : Warna.teksRedup;
+    return Semantics(
+      selected: aktif,
+      button: true,
+      child: InkResponse(
+        onTap: () => setState(() => _i = i),
+        radius: 36,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 56,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: aktif ? Warna.kuning : const Color(0x00FFC845),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Garisan(g, ukuran: 22, warna: warna),
+            ),
+            const SizedBox(height: 3),
+            FittedBox(
+              child: Text(
+                n,
+                style: isi(13, tebal: aktif ? 700 : 600, warna: warna),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

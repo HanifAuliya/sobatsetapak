@@ -167,7 +167,11 @@ class _Kotak extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      boxShadow: bayangan,
+    ),
     padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
     child: Row(
       children: [

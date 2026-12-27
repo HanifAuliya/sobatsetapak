@@ -6,6 +6,7 @@ import '../data/jadwal.dart';
 import '../data/uang.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'gambar.dart';
 import 'lembar.dart';
 import 'sholat.dart';
 import 'tabungan.dart';
@@ -26,6 +27,9 @@ class PilihDompet extends StatelessWidget {
       Pilihanku<Dompet>(u.dompet, (d) => d.nama, aktif: (d) => d.id == kini, tap: (d) => tap(d.id));
 }
 
+Lambang lambangTransaksi(Transaksi t) =>
+    lambangKategori(t.kategori, masuk: t.menambah, talangan: t.talangan != null);
+
 Widget barisTransaksi(BuildContext c, Pengendali p, Transaksi t, {bool tanpaHari = false}) {
   final d = p.uang.dompet.where((d) => d.id == t.dompet).firstOrNull?.nama ?? '';
   final ket = [
@@ -36,6 +40,7 @@ Widget barisTransaksi(BuildContext c, Pengendali p, Transaksi t, {bool tanpaHari
   return BarisNilai(
     t.nama,
     '${t.menambah ? '+' : ''}${rupiah(t.jumlah)}',
+    lambang: lambangTransaksi(t),
     ket: ket.isEmpty ? '' : ket[0].toUpperCase() + ket.substring(1),
     tap: () => bukaLembar<void>(c, t.nama, _Rincian(p, t)),
   );

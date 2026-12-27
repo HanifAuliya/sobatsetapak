@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/diri.dart';
 import '../pengendali.dart';
 import '../tema.dart';
+import 'alam.dart';
 import 'impian.dart';
 import 'lembar.dart';
 import 'umum.dart';
@@ -154,7 +155,9 @@ class KartuImpian extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          Positioned.fill(child: ada ? _Foto(p, i.id) : const CustomPaint(painter: Puncak())),
+          Positioned.fill(
+            child: ada ? _Foto(p, i.id) : const CustomPaint(painter: Pemandangan(Langit.sore)),
+          ),
           if (ada)
             const Positioned.fill(
               child: DecoratedBox(

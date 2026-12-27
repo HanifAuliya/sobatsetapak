@@ -9,6 +9,8 @@ import '../pengendali.dart';
 import '../tema.dart';
 import 'catat_uang.dart';
 import 'tabungan.dart';
+import 'gajian.dart';
+import 'gambar.dart';
 import 'laporan.dart';
 import 'lembar.dart';
 import 'scan.dart';
@@ -51,10 +53,14 @@ class LayarUang extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text('Uang', style: judul(28))),
-                if (u.adaJatah)
-                  Text(
-                    'Gajian ${u.hariKeGajian} hari lagi',
-                    style: isi(15, warna: Warna.teksRedup),
+                if (u.gaji > 0)
+                  TextButton.icon(
+                    onPressed: () => buka(context, LayarGajian(p)),
+                    icon: const Garisan(Gambar.kal, ukuran: 18),
+                    label: Text(
+                      u.adaJatah ? 'Gajian ${u.hariKeGajian} hari lagi' : 'Atur gajian',
+                      style: isi(15, tebal: 700),
+                    ),
                   ),
               ],
             ),
@@ -121,6 +127,7 @@ class LayarUang extends StatelessWidget {
                 'Infaq dan sedekah',
                 rupiah(infaq),
                 u.infaqMingguIni ? 'Minggu ini sudah ada' : 'Minggu ini belum ada',
+                const (Gambar.hati, Warna.ubinOranye),
                 () => buka(context, LayarInfaq(p)),
               ),
               _Ubin(
@@ -131,6 +138,7 @@ class LayarUang extends StatelessWidget {
                     : u.belumBayar.isEmpty
                     ? 'Semua sudah lunas'
                     : '${u.belumBayar.length} belum dibayar',
+                const (Gambar.kal, Warna.ubinAbu),
                 () => buka(context, LayarTetap(p)),
               ),
               _Ubin(
@@ -139,6 +147,7 @@ class LayarUang extends StatelessWidget {
                 u.belumDiganti.isEmpty
                     ? 'Tidak ada yang ditunggu'
                     : '${u.belumDiganti.length} belum diganti',
+                const (Gambar.dua, Warna.ubinHijau),
                 () => buka(context, LayarTalangan(p)),
               ),
               _Ubin(
@@ -147,6 +156,7 @@ class LayarUang extends StatelessWidget {
                 u.belanja.isEmpty
                     ? 'Rencanakan dulu'
                     : '${u.rencana.where((b) => b.jadi).length} barang direncanakan',
+                const (Gambar.tas, Warna.ubinKuning),
                 () => buka(context, LayarBelanja(p)),
               ),
               _Ubin(
@@ -155,12 +165,14 @@ class LayarUang extends StatelessWidget {
                 p.diri.impian.where((i) => i.aktif).isEmpty
                     ? 'Isi dan pilih untuk apa'
                     : p.diri.impian.where((i) => i.aktif).map((i) => i.nama).join(', '),
+                const (Gambar.bendera, Warna.ubinKuning),
                 () => buka(context, LayarTabungan(p)),
               ),
               _Ubin(
                 'Dompet',
                 '${u.dompet.length} dompet',
                 u.dompet.map((d) => d.nama).join(', '),
+                const (Gambar.dompet, Warna.ubinHijau),
                 () => buka(context, LayarDompet(p)),
               ),
             ]),
@@ -170,6 +182,7 @@ class LayarUang extends StatelessWidget {
                 'Zakat',
                 'Dicatat terpisah dari sedekah',
                 () => buka(context, LayarZakat(p)),
+                lambang: const (Gambar.koin, Warna.ubinKuning),
               ),
             ]),
             SubJudul(
@@ -214,12 +227,15 @@ class _Kisi extends StatelessWidget {
 }
 
 class _Ubin extends StatelessWidget {
-  const _Ubin(this.nama, this.nilai, this.ket, this.tap);
+  const _Ubin(this.nama, this.nilai, this.ket, this.lambang, this.tap);
+  final Lambang lambang;
   final String nama, nilai, ket;
   final VoidCallback tap;
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => Bayang(_isi());
+
+  Widget _isi() => Material(
     color: Colors.white,
     borderRadius: BorderRadius.circular(22),
     child: InkWell(
@@ -232,7 +248,14 @@ class _Ubin extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(nama, style: isi(15, tebal: 700)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: Text(nama, style: isi(15, tebal: 700))),
+                const SizedBox(width: 8),
+                UbinGambar(lambang.$1, lambang.$2, ukuran: 32),
+              ],
+            ),
             const SizedBox(height: 6),
             Text(nilai, maxLines: 1, overflow: TextOverflow.ellipsis, style: isi(17, tebal: 700)),
             Text(
@@ -355,7 +378,9 @@ class _Ketuk extends StatelessWidget {
   final Widget anak;
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => Bayang(_isi());
+
+  Widget _isi() => Material(
     color: Colors.white,
     borderRadius: BorderRadius.circular(22),
     child: InkWell(
@@ -374,7 +399,9 @@ class _Tombol extends StatelessWidget {
   final bool utama;
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => Bayang(_isi());
+
+  Widget _isi() => Material(
     color: utama ? Warna.kuning : Colors.white,
     borderRadius: BorderRadius.circular(22),
     child: InkWell(
@@ -410,7 +437,7 @@ class _SisaAman extends StatelessWidget {
           u.gaji > 0 ? 'Catat gaji' : 'Isi gaji dulu',
           tap: () => u.gaji > 0
               ? bukaLembar<void>(context, 'Catat gaji', _CatatGaji(p))
-              : buka(context, LayarPembagian(p)),
+              : buka(context, LayarGajian(p)),
         ),
       );
     }
@@ -482,7 +509,7 @@ class _CatatGaji extends StatefulWidget {
 class _CatatGajiState extends State<_CatatGaji> {
   late final u = widget.p.uang;
   late final _n = Nominal(u.gaji);
-  late int _ke = dompetAwal(u, 'Bank');
+  late int _ke = u.dompet.any((d) => d.id == u.dompetGaji) ? u.dompetGaji! : dompetAwal(u, 'Bank');
 
   @override
   void dispose() {
@@ -601,21 +628,9 @@ class LayarPembagian extends StatefulWidget {
 
 class _LayarPembagianState extends State<LayarPembagian> {
   late final u = widget.p.uang;
-  late final _n = Nominal(u.gaji);
   late List<int> _v = [...u.pembagian];
-  late int _tgl = u.tanggalGajian;
-
-  /// Yang belum punya gaji diminta mengisinya dulu.
-  late final _kosong = u.gaji == 0;
-
-  @override
-  void dispose() {
-    _n.dispose();
-    super.dispose();
-  }
 
   Future<void> _simpan() async {
-    await u.simpanGaji(_n.nilai, tanggal: _tgl);
     await u.simpanPembagian(_v);
     if (!mounted) return;
     pesan(context, 'Pembagiannya berlaku mulai uang masuk berikutnya');
@@ -626,31 +641,41 @@ class _LayarPembagianState extends State<LayarPembagian> {
   Widget build(BuildContext context) {
     final sisa = 100 - _v.reduce((a, b) => a + b);
     void ubah(int i, int d) => setState(() => _v = [..._v]..[i] += d);
-    final aman = max(0, _n.nilai * (_v[0] + _v[1]) / 100 - u.totalTetap) / 30 ~/ 100 * 100;
-    final gaji = [
-      Bagian('Gaji per bulan', IsianUang(_n, ubah: () => setState(() {}))),
-      Kartu([
-        BarisAtur(
-          'Tanggal gajian',
-          '$_tgl',
-          ket: 'Diingatkan untuk konfirmasi di tanggal ini',
-          kurang: _tgl > 1 ? () => setState(() => _tgl--) : null,
-          tambah: _tgl < 31 ? () => setState(() => _tgl++) : null,
-        ),
-      ]),
-      const SizedBox(height: 14),
-    ];
-    return Halaman(
-      widget.p,
-      'Pembagian gaji',
-      (_) => [
+    return Halaman(widget.p, 'Pembagian gaji', (_) {
+      final gaji = u.gaji;
+      final aman = max(0, gaji * (_v[0] + _v[1]) / 100 - u.totalTetap) / 30 ~/ 100 * 100;
+      return [
         KartuHijau(
           atas: 'Gaji per bulan',
-          besar: rupiah(_n.nilai),
+          besar: rupiah(gaji),
           isinya: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (gaji > 0) ...[
+                TextButton(
+                  onPressed: () => buka(context, LayarGajian(widget.p)),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(44, 36),
+                    foregroundColor: Warna.kuning,
+                  ),
+                  child: Text(
+                    u.tanggalGajian == 0
+                        ? 'Tiap hari terakhir bulan. Ubah'
+                        : 'Tiap tanggal ${u.tanggalGajian}. Ubah',
+                    style: isi(15, tebal: 700, warna: Warna.kuning),
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ] else ...[
+                TombolBesar(
+                  'Isi gaji dan tanggalnya',
+                  tap: () => buka(context, LayarGajian(widget.p)),
+                ),
+                const SizedBox(height: 14),
+              ],
               PalangPos(_v),
-              if (_n.nilai > 0) ...[
+              if (gaji > 0) ...[
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -668,28 +693,26 @@ class _LayarPembagianState extends State<LayarPembagian> {
           ),
         ),
         const SizedBox(height: 14),
-        if (_kosong) ...gaji,
         Kartu([
           for (var i = 0; i < 4; i++)
             BarisAtur(
               namaPos[i],
               '${_v[i]}%',
               titik: warnaPos[i],
-              ket: rupiah(_n.nilai * _v[i] ~/ 100),
+              ket: rupiah(gaji * _v[i] ~/ 100),
               kurang: _v[i] >= 5 ? () => ubah(i, -5) : null,
               tambah: sisa >= 5 ? () => ubah(i, 5) : null,
             ),
         ]),
         const SizedBox(height: 18),
-        if (!_kosong) ...gaji,
         Keterangan(
           sisa > 0
               ? 'Masih ada $sisa% yang belum dibagi.'
               : 'Semua sudah terbagi. Kurangi satu pos untuk menambah pos lain.',
         ),
         TombolBesar('Simpan pembagian', tap: sisa == 0 ? _simpan : null),
-      ],
-    );
+      ];
+    });
   }
 }
 

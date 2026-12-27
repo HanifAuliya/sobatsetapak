@@ -150,7 +150,7 @@ class _PapanPinState extends State<PapanPin> {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Warna.dasar,
+    color: Warna.latar,
     child: SafeArea(
       child: Center(
         child: SingleChildScrollView(

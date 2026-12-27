@@ -17,6 +17,7 @@ import 'lembar.dart';
 import 'sholat.dart';
 import 'sholat_bulan.dart';
 import 'uang.dart';
+import 'gambar.dart';
 import 'umum.dart';
 
 class LayarSetapak extends StatelessWidget {
@@ -54,6 +55,7 @@ class LayarSetapak extends StatelessWidget {
                 aktif.isEmpty ? 'Belum ada' : aktif.map((i) => i.nama).join(', '),
                 () => buka(context, LayarImpian(p)),
                 kanan: aktif.isEmpty ? '' : '${aktif.length}',
+                lambang: const (Gambar.bendera, Warna.ubinKuning),
               ),
             ]),
             const SizedBox(height: 14),
@@ -97,6 +99,7 @@ class LayarSetapak extends StatelessWidget {
                         ? 'Masih berjalan, ${h.day} dari ${DateTime(h.year, h.month + 1, 0).day} hari'
                         : 'Lihat rekapnya',
                     () => buka(context, LayarEvaluasi(p, b)),
+                    lambang: (Gambar.grafik, i == 0 ? Warna.ubinHijau : Warna.ubinAbu),
                   );
                 }(),
             ]),
@@ -149,14 +152,9 @@ List<Cek> cekMinggu(Pengendali p) {
   if (p.lokasi != null) {
     var lewat = 0, isi = 0;
     for (final x in hari) {
-      if (p.haid.pada(x)) {
-        lewat += p.sholatTercatat(x);
-        isi += p.sholatTercatat(x);
-        continue;
-      }
       final j = p.jadwal(x)!;
       for (final w in Waktu.values) {
-        if (j.masuk[w]!.isAfter(p.sekarang())) continue;
+        if (j.masuk[w]!.isAfter(p.sekarang()) || !p.dihitung(x, w)) continue;
         lewat++;
         if (p.catatan.containsKey('${kunciTanggal(x)}/${w.index}')) isi++;
       }

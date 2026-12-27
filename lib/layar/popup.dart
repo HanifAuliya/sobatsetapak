@@ -19,7 +19,7 @@ Future<T?> popup<T>(
   barrierColor: const Color(0xA8081C17),
   builder: (c) => Dialog(
     insetPadding: const EdgeInsets.all(24),
-    backgroundColor: Warna.dasar,
+    backgroundColor: Warna.latar,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
     child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),

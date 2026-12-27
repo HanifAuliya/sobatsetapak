@@ -14,6 +14,7 @@ import 'pembuka.dart';
 import 'sholat.dart';
 import 'sholat_bulan.dart';
 import 'uang.dart';
+import 'gajian.dart';
 import 'umum.dart';
 
 /// Layar pembuka lalu enam langkah. Jawabannya baru disimpan di akhir, kecuali lokasi dan
@@ -40,6 +41,7 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
 
   late final _gaji = Nominal(p.uang.gaji);
   int _tanggal = 1;
+  bool _lain = false;
   final _tetap = <String, Nominal>{};
 
   String? _gerak;
@@ -103,7 +105,7 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
     }
     if (_gaji.nilai > 0) await p.uang.simpanGaji(_gaji.nilai, tanggal: _tanggal);
     for (final e in _tetap.entries.where((e) => e.value.nilai > 0)) {
-      await p.uang.simpanTetap(e.key, e.value.nilai, _tanggal, 3);
+      await p.uang.simpanTetap(e.key, e.value.nilai, _tanggal == 0 ? 31 : _tanggal, 3);
     }
     if (_gerak != null) {
       await p.diri.simpanGerakan({
@@ -349,15 +351,36 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
                 ],
               ),
             ),
-          Kartu([
-            BarisAtur(
-              'Tanggal gajian',
-              '$_tanggal',
-              kurang: _tanggal > 1 ? () => setState(() => _tanggal--) : null,
-              tambah: _tanggal < 31 ? () => setState(() => _tanggal++) : null,
+          Bagian(
+            'Tanggal gajian',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Pilihanku(
+                  const [1, 25, 0, -1],
+                  (x) => switch (x) {
+                    0 => 'Hari terakhir',
+                    -1 => 'Lainnya',
+                    _ => '$x',
+                  },
+                  aktif: (x) => x == -1 ? _lain : !_lain && _tanggal == x,
+                  tap: (x) => setState(() {
+                    _lain = x == -1;
+                    if (!_lain) _tanggal = x;
+                  }),
+                ),
+                if (_lain) ...[
+                  const SizedBox(height: 12),
+                  KisiTanggal(_tanggal, (x) => setState(() => _tanggal = x)),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Nanti kamu tinggal konfirmasi saat gajinya masuk.',
+                  style: isi(15, warna: Warna.teksRedup),
+                ),
+              ],
             ),
-          ]),
-          const SizedBox(height: 18),
+          ),
           Bagian(
             'Pasti keluar tiap bulan',
             Pilihanku(

@@ -43,6 +43,8 @@ Future<void> isiContoh(BasisData db, DateTime kini, Lokasi? lokasi) async {
       'gaji': '3500000',
       'gajian_tanggal': '1',
       'latihan_hari': '42',
+      'haid_nyala': '1',
+      'puasa_hutang': '7',
     }.entries) {
       await d.taruh('pengaturan', {'kunci': e.key, 'isi': e.value});
     }
@@ -184,11 +186,18 @@ Future<void> isiContoh(BasisData db, DateTime kini, Lokasi? lokasi) async {
       'Bersyukur bisa makan bareng keluarga.',
       'Pengeluaran agak banyak. Besok bawa bekal.',
     ];
+    // Haid terakhir sudah selesai, supaya layar Sholat contohnya tetap terisi.
+    const haid = [(20, 7), (48, 6), (77, 7), (105, 7)];
+    bool libur(DateTime h) => haid.any((x) {
+      final awal = tambahHari(hariIni, -x.$1);
+      return !h.isBefore(awal) && h.isBefore(tambahHari(awal, x.$2));
+    });
     var n = 0;
     for (var h = bulanLalu; h.isBefore(hariIni); h = tambahHari(h, 1)) {
       n++;
       final t = kunciTanggal(h);
       for (final w in Waktu.values) {
+        if (libur(h)) break;
         if ((n + w.index * 2) % 9 == 0) continue;
         await d.taruh('sholat_wajib', {
           'tanggal': t,
@@ -198,11 +207,11 @@ Future<void> isiContoh(BasisData db, DateTime kini, Lokasi? lokasi) async {
         });
       }
       for (final (j, s) in sunnah.indexed) {
-        if (s.nama != 'Rawatib' && n % (j + 2) != 0) {
+        if (!libur(h) && s.nama != 'Rawatib' && n % (j + 2) != 0) {
           await d.taruh('sunnah_catatan', {'tanggal': t, 'sunnah_id': s.id});
         }
       }
-      for (var b = 0; b < n % 6; b++) {
+      for (var b = 0; !libur(h) && b < n % 6; b++) {
         await d.taruh('rawatib', {'tanggal': t, 'bagian': b});
       }
       for (final (j, id) in idKebiasaan.indexed) {
@@ -232,6 +241,31 @@ Future<void> isiContoh(BasisData db, DateTime kini, Lokasi? lokasi) async {
           'semat': terakhir ? 1 : 0,
         });
       }
+    }
+    for (final (mulai, lama) in haid) {
+      final m = tambahHari(hariIni, -mulai);
+      await d.taruh('haid', {
+        'mulai': kunciTanggal(m),
+        'mulai_waktu': Waktu.ashar.index,
+        'selesai': kunciTanggal(tambahHari(m, lama - 1)),
+        'selesai_waktu': Waktu.dzuhur.index,
+      });
+      for (final (i, deras, keluhan) in [
+        (0, 'sedang', 'Kram'),
+        (1, 'banyak', 'Kram,Pegal'),
+        (2, 'sedang', 'Lemas'),
+      ]) {
+        await d.taruh('haid_harian', {
+          'tanggal': kunciTanggal(tambahHari(m, i)),
+          'deras': deras,
+          'keluhan': keluhan,
+          'suasana': 1,
+          'isi': '',
+        });
+      }
+    }
+    for (final h in [10, 14, 17]) {
+      await d.taruh('puasa_ganti', {'tanggal': kunciTanggal(tambahHari(hariIni, -h))});
     }
     await d.taruh('berat', {'tanggal': kunciTanggal(tambahHari(hariIni, -2)), 'gram': 65500});
     await d.taruh('kegiatan', {

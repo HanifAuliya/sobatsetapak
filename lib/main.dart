@@ -34,7 +34,7 @@ class _MulaiState extends State<Mulai> {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: Warna.dasar,
+    color: Warna.latar,
     child: AnimatedSwitcher(
       duration: const Duration(milliseconds: 350),
       child: _p == null

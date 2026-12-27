@@ -63,12 +63,13 @@ Sholat yang belum dicatat tidak punya baris, jadi "belum" tidak pernah tersimpan
 
 | Tabel | Isi | Terhubung ke |
 |---|---|---|
-| `haid` | Hari pertama dan terakhir tiap masa. `selesai` kosong berarti masih berjalan | |
+| `haid` | Hari dan waktu sholat saat mulai dan suci. `selesai` kosong berarti masih berjalan | |
 | `haid_harian` | Deras, keluhan, suasana, dan catatan per tanggal | |
 | `puasa_ganti` | Tanggal mengganti puasa Ramadan | |
+| `amalan` | Dzikir dan murottal yang dikerjakan selama haid, per tanggal | |
 
 - Fitur haid mati sejak awal (`haid_nyala`). Kalau dimatikan, catatannya tetap ada tapi tidak memengaruhi apa pun.
 - Hari haid tidak dihitung bolong, paling lama 15 hari. Setelah itu alarm sholat bunyi lagi sendiri, supaya tidak mati terus kalau lupa menandai selesai.
 - Sholat yang sempat dicatat di hari haid tetap dihitung. Qadha sholat karena masuk waktu sebelum haid dicatat sendiri oleh pengguna.
 - Isi pengingatnya tidak menyebut haid, karena bisa terbaca di layar kunci.
-- Gajian: `gajian_tanggal` 31 berarti hari terakhir bulan, `gajian_akhir_pekan` mengatur Sabtu dan Minggu, `gajian_otomatis_sejak` menandai gaji yang dicatat sendiri. Libur nasional tidak dihitung.
+- Gajian: `gajian_tanggal` 0 berarti hari terakhir bulan, `gajian_akhir_pekan` mengatur Sabtu dan Minggu, `gajian_otomatis_sejak` menandai gaji yang dicatat sendiri. Libur nasional tidak dihitung.

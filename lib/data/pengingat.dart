@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'diri.dart';
 import 'haid.dart';
 import 'jadwal.dart';
@@ -78,6 +80,8 @@ int _urutan(int kode) => switch (kode) {
   50004 => 6,
   50001 => 7,
   50006 || 50007 => 1,
+  50008 => 0,
+  50009 => 3,
   _ => 1,
 };
 
@@ -214,7 +218,7 @@ List<Map<String, Object>> susunPengingat({
   if (haid != null && haid.nyala) {
     final m = haid.berjalan, k = haid.perkiraan;
     if (m != null && haid.ingatSelesai) {
-      for (var n = haid.rataLama ?? 7; n <= Haid.palingLama; n++) {
+      for (var n = max(2, haid.lamanya - 2); n <= Haid.palingLama; n++) {
         tambah(
           null,
           50006,
@@ -230,10 +234,39 @@ List<Map<String, Object>> susunPengingat({
       tambah(
         null,
         50007,
-        tambahHari(k.dari, -1),
+        tambahHari(k.dari, -2),
         9 * 60, //
         'Cek catatan pribadimu',
         'Ada perkiraan untuk beberapa hari ke depan.',
+      );
+    }
+  }
+  if (haid != null) {
+    for (var i = 0; i < 14; i++) {
+      final h = tambahHari(kini, i + 1);
+      if (!haid.jadwalPuasa(h) || haid.gantiPuasa.contains(kunciTanggal(h))) continue;
+      tambah(
+        null,
+        50009,
+        tambahHari(kini, i),
+        19 * 60 + 45, //
+        'Besok jadwal puasa qadha',
+        'Sisa ${haid.sisaPuasa} hari. Siapkan sahurnya, yuk.',
+      );
+    }
+  }
+  if (uang.gaji > 0 && uang.ingatGajian != null) {
+    for (final g in uang.gajianBerikutnya(2, mulaiHariIni: true)) {
+      if (g == tanggalSaja(kini) && !uang.waktunyaGajian) continue;
+      tambah(
+        null,
+        50008,
+        tambahHari(g, -uang.ingatGajian!),
+        9 * 60, //
+        uang.ingatGajian == 0 ? 'Hari ini gajian' : 'Besok gajian',
+        uang.otomatisSejak == null
+            ? 'Kalau sudah masuk, konfirmasi supaya langsung dibagi.'
+            : 'Gajinya dicatat dan dibagi begitu aplikasi dibuka.',
       );
     }
   }
