@@ -121,6 +121,9 @@ List<Map<String, Object>> susunAlarm({
   required Set<String> tercatat,
   List<Kebiasaan> kebiasaan = const [],
   Set<int> kebiasaanSelesai = const {},
+
+  /// Hari yang alarm sholatnya didiamkan.
+  bool Function(DateTime)? diam,
   int hari = 60,
 }) {
   final hasil = <Map<String, Object>>[];
@@ -147,7 +150,7 @@ List<Map<String, Object>> susunAlarm({
             : 'Lagi sibuk? ${k.ringan} juga dihitung.',
       });
     }
-    if (jadwal == null) continue;
+    if (jadwal == null || (diam?.call(h) ?? false)) continue;
     for (final w in Waktu.values) {
       if (tercatat.contains('$tgl/${w.index}')) continue;
       final a = atur[w] ?? const AturAlarm();

@@ -68,7 +68,7 @@ class LayarProfil extends StatelessWidget {
           'Gajian',
           '',
           () => buka(context, LayarPembagian(p)),
-          samping: 'Tanggal ${u.tanggalGajian}',
+          samping: sebutTanggalGajian(u.tanggalGajian),
         ),
         BarisMenu(
           'Pembagian',

@@ -26,7 +26,7 @@ class Sunnah {
 class BasisData {
   BasisData(this._db);
   final Database _db;
-  static const versi = 4;
+  static const versi = 5;
 
   static Future<BasisData> buka({DatabaseFactory? pabrik, String? lokasi}) async {
     final f = pabrik ?? databaseFactory;
@@ -51,6 +51,25 @@ class BasisData {
     if (dari < 2) await _versi2(db);
     if (dari < 3) await _versi3(db);
     if (dari < 4) await _versi4(db);
+    if (dari < 5) await _versi5(db);
+  }
+
+  static Future<void> _versi5(Database db) async {
+    await db.execute('''
+      CREATE TABLE haid (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        mulai TEXT NOT NULL,
+        selesai TEXT
+      )''');
+    await db.execute('''
+      CREATE TABLE haid_harian (
+        tanggal TEXT PRIMARY KEY,
+        deras TEXT,
+        keluhan TEXT NOT NULL,
+        suasana INTEGER,
+        isi TEXT NOT NULL
+      )''');
+    await db.execute('CREATE TABLE puasa_ganti (tanggal TEXT PRIMARY KEY)');
   }
 
   static Future<void> _versi4(Database db) => db.execute('''
@@ -140,7 +159,7 @@ class BasisData {
     'pengaturan', 'sholat_wajib', 'atur_alarm', 'sunnah', 'sunnah_catatan', 'rawatib', 'qadha', //
     'impian', 'tahapan', 'kebiasaan', 'kebiasaan_catatan', 'kegiatan', 'dompet', 'transaksi', //
     'tetap', 'talangan', 'belanja', 'gerakan', 'latihan', 'libur', 'berat', 'curah', 'fokus', //
-    'foto', 'foto_nota',
+    'foto', 'foto_nota', 'haid', 'haid_harian', 'puasa_ganti',
   ];
 
   static Future<void> _versi1(Database db) async {
@@ -220,7 +239,7 @@ class BasisData {
 
   /// Mengganti seluruh isi. Kalau ada yang gagal, data lama tetap utuh.
   Future<void> impor(Map<String, Object?> data) async {
-    // Cadangan versi 2 dan 3 cuma belum punya tabel foto. Isinya tetap cocok.
+    // Cadangan lama cuma belum punya tabel yang baru. Isinya tetap cocok.
     final v = data['versi'];
     if (v is! int || v < 2 || v > versi) {
       throw const FormatException('Versi cadangan tidak dikenal');

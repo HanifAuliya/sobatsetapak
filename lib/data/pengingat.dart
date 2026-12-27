@@ -1,4 +1,5 @@
 import 'diri.dart';
+import 'haid.dart';
 import 'jadwal.dart';
 import 'kebiasaan.dart';
 import 'uang.dart';
@@ -76,6 +77,7 @@ int _urutan(int kode) => switch (kode) {
   50005 => 5,
   50004 => 6,
   50001 => 7,
+  50006 || 50007 => 1,
   _ => 1,
 };
 
@@ -119,14 +121,15 @@ List<Map<String, Object>> susunPengingat({
   required Uang uang,
   required Diri diri,
   required bool adaSunnahHariIni,
+  Haid? haid,
   List<Kebiasaan> kebiasaan = const [],
   Map<String, Map<int, Hasil>> hasilKebiasaan = const {},
   int hari = 30,
 }) {
   final hasil = <Map<String, Object>>[];
-  void tambah(Pengingat p, int kode, DateTime h, int menit, String nama, String isi) {
+  void tambah(Pengingat? p, int kode, DateTime h, int menit, String nama, String isi) {
     final at = DateTime(h.year, h.month, h.day, menit ~/ 60, menit % 60);
-    if (!aktif.contains(p) || !at.isAfter(kini)) return;
+    if ((p != null && !aktif.contains(p)) || !at.isAfter(kini)) return;
     hasil.add({
       'at': at.millisecondsSinceEpoch,
       'tanggal': kunciTanggal(h),
@@ -142,7 +145,8 @@ List<Map<String, Object>> susunPengingat({
 
   for (var i = 0; i < hari; i++) {
     final h = tambahHari(kini, i);
-    if (i > 0 || !adaSunnahHariIni) {
+    final libur = haid != null && haid.alarmMatiPada(h);
+    if (!libur && (i > 0 || !adaSunnahHariIni)) {
       tambah(
         Pengingat.sunnah,
         50001,
@@ -205,6 +209,33 @@ List<Map<String, Object>> susunPengingat({
       lewat.length == 1 ? 'Kemarin ${k.nama} bolong' : 'Kemarin ${lewat.length} kebiasaan bolong',
       '${ajakanRingan(k)} Jangan bolong dua kali.',
     );
+  }
+  // Isinya sengaja tidak menyebut haid, karena bisa terbaca orang lain di layar kunci.
+  if (haid != null && haid.nyala) {
+    final m = haid.berjalan, k = haid.perkiraan;
+    if (m != null && haid.ingatSelesai) {
+      for (var n = haid.rataLama ?? 7; n <= Haid.palingLama; n++) {
+        tambah(
+          null,
+          50006,
+          tambahHari(m.mulai, n - 1),
+          9 * 60, //
+          'Cek catatan pribadimu',
+          n == Haid.palingLama
+              ? 'Kalau tidak ditandai selesai, alarm sholat bunyi lagi besok.'
+              : 'Masih berjalan atau sudah selesai? Tandai di aplikasi, ya.',
+        );
+      }
+    } else if (m == null && k != null && haid.ingatMulai) {
+      tambah(
+        null,
+        50007,
+        tambahHari(k.dari, -1),
+        9 * 60, //
+        'Cek catatan pribadimu',
+        'Ada perkiraan untuk beberapa hari ke depan.',
+      );
+    }
   }
   for (final t in uang.belumBayar) {
     final tempo = uang.jatuhTempo(t)!;

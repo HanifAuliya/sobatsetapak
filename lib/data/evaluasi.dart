@@ -23,7 +23,10 @@ class Catatan {
     required this.hasil,
     required this.uang,
     required this.diri,
+    this.libur = _tidakAda,
   });
+
+  static bool _tidakAda(DateTime _) => false;
 
   /// Kunci: `tanggal/indeks waktu`.
   final Map<String, Status> sholat;
@@ -32,6 +35,9 @@ class Catatan {
   final Map<String, Map<int, Hasil>> hasil;
   final Uang uang;
   final Diri diri;
+
+  /// Hari haid, tidak dihitung bolong.
+  final bool Function(DateTime) libur;
 
   int awalWaktu(DateTime dari, DateTime sampai) => _sholat(dari, sampai, Status.awal);
 
@@ -92,10 +98,13 @@ List<Nilai> evaluasi(Catatan c, DateTime bulan, DateTime hariIni) {
     String Function(num) tulis, {
     bool? adaLalu,
     bool kecilBagus = false,
+    num? banding,
+    num? bandingLalu,
   }) {
     if (kini == 0 && lalu == 0) return;
     final ada = adaLalu ?? lalu > 0;
-    final d = kecilBagus ? lalu - kini : kini - lalu;
+    final x = banding ?? kini, y = bandingLalu ?? lalu;
+    final d = kecilBagus ? y - x : x - y;
     hasil.add(
       Nilai(
         kunci,
@@ -135,6 +144,12 @@ List<Nilai> evaluasi(Catatan c, DateTime bulan, DateTime hariIni) {
     }
   }
   int hari(DateTime x, DateTime y, bool Function(DateTime) f) => hariDi(x, y).where(f).length;
+  // Dibanding per hari yang bisa dikerjakan, supaya bulan yang ada haidnya tidak dianggap turun.
+  num perHari(DateTime x, DateTime y, bool Function(DateTime) f) {
+    final n = hari(x, y, (h) => !c.libur(h) || f(h));
+    return n == 0 || !hariDi(la, b).any(c.libur) ? hari(x, y, f) : hari(x, y, f) / n;
+  }
+
   bool rawatib(DateTime h) => c.rawatib[kunciTanggal(h)]?.isNotEmpty ?? false;
   tambah(
     'rawatib',
@@ -143,6 +158,8 @@ List<Nilai> evaluasi(Catatan c, DateTime bulan, DateTime hariIni) {
     hari(a, b, rawatib),
     hari(la, lb, rawatib),
     (x) => '$x hari',
+    banding: perHari(a, b, rawatib),
+    bandingLalu: perHari(la, lb, rawatib),
   );
   tambah(
     'keluar',
@@ -232,7 +249,7 @@ List<String> pola(Catatan c, DateTime bulan, DateTime hariIni) {
   }
 
   // Hari yang paling sering bolong.
-  final lewat = hariDi(a, b).where((d) => d.isBefore(hariIni)).toList();
+  final lewat = hariDi(a, b).where((d) => d.isBefore(hariIni) && !c.libur(d)).toList();
   if (lewat.length >= 14) {
     final rata = <int, double>{};
     for (var i = 1; i <= 7; i++) {

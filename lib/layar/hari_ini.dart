@@ -111,7 +111,9 @@ class _LayarHariIniState extends State<LayarHariIni> {
         final tgl = kunciTanggal(h);
         final baris = <(DateTime, Widget)>[
           if (jadwal != null)
-            for (final w in Waktu.values) (jadwal.masuk[w]!, _sholat(w, jadwal.masuk[w]!)),
+            for (final w in Waktu.values)
+              if (!p.haid.sedang || p.catatan.containsKey('$tgl/${w.index}'))
+                (jadwal.masuk[w]!, _sholat(w, jadwal.masuk[w]!)),
           for (final k in p.kebiasaanHariIni)
             (k.jamnya(h, jadwal) ?? tambahHari(h, 1), _kebiasaan(k)),
           for (final k in p.diri.kegiatanPada(h))
@@ -126,12 +128,17 @@ class _LayarHariIniState extends State<LayarHariIni> {
         ]..sort((a, b) => a.$1.compareTo(b.$1));
         final kegiatan = p.diri.kegiatanPada(h);
         final selesai =
-            Waktu.values.where((w) => p.catatan.containsKey('$tgl/${w.index}')).length +
+            p.sholatTercatat(h) +
             p.kebiasaanHariIni.where((k) => p.hasil.containsKey(k.id)).length +
             kegiatan.where((k) => k.selesai).length +
             (p.diri.sudahLatihan(h) ? 1 : 0) +
             (p.diri.curah.containsKey(tgl) ? 1 : 0);
-        final total = 6 + p.kebiasaanHariIni.length + kegiatan.length + (_adaLatihan ? 1 : 0);
+        final total =
+            1 +
+            p.wajibDihitung(h) +
+            p.kebiasaanHariIni.length +
+            kegiatan.length +
+            (_adaLatihan ? 1 : 0);
         _cekPuncak(selesai, total, terbuka: terbuka);
         final nama = p.nama ?? '';
         final mati = bagianMati(p);

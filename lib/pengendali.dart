@@ -5,6 +5,7 @@ import 'data/basis_data.dart';
 import 'data/cadangan.dart';
 import 'data/diri.dart';
 import 'data/evaluasi.dart';
+import 'data/haid.dart';
 import 'data/jadwal.dart';
 import 'data/kebiasaan.dart';
 import 'data/pengingat.dart';
@@ -15,7 +16,7 @@ class Pengendali extends ChangeNotifier {
   Pengendali(this.db, this.android, {DateTime Function()? jamSekarang})
     : sekarang = jamSekarang ?? DateTime.now {
     // Layar cukup mendengarkan satu pengendali. Pengingat ikut disusun ulang.
-    for (final x in [uang, diri]) {
+    for (final x in [uang, diri, haid]) {
       x.addListener(_berubah);
     }
   }
@@ -26,6 +27,7 @@ class Pengendali extends ChangeNotifier {
 
   late final uang = Uang(db, sekarang);
   late final diri = Diri(db, sekarang);
+  late final haid = Haid(db, sekarang);
 
   /// Isi tabel pengaturan apa adanya.
   Map<String, String> pengaturan = {};
@@ -80,7 +82,9 @@ class Pengendali extends ChangeNotifier {
     nama = pengaturan['nama'];
     _memuat = true;
     await uang.muat();
+    await uang.catatGajiOtomatis();
     await diri.muat();
+    await haid.muat();
     _memuat = false;
     semuaSunnah = await db.semuaSunnah();
     rawatib = await db.semuaRawatib();
@@ -112,7 +116,16 @@ class Pengendali extends ChangeNotifier {
     hasil: semuaHasil,
     uang: uang,
     diri: diri,
+    libur: haid.pada,
   );
+
+  int sholatTercatat(DateTime h) {
+    final t = kunciTanggal(h);
+    return Waktu.values.where((w) => catatan.containsKey('$t/${w.index}')).length;
+  }
+
+  /// Banyaknya sholat wajib yang dihitung hari itu. Selama haid cuma yang memang dicatat.
+  int wajibDihitung(DateTime h) => haid.pada(h) ? sholatTercatat(h) : 5;
 
   Set<Pengingat> get pengingatAktif => {
     for (final x in Pengingat.values)
@@ -252,6 +265,7 @@ class Pengendali extends ChangeNotifier {
         tercatat: catatan.keys.toSet(),
         kebiasaan: aktif.contains(Pengingat.kebiasaan) ? kebiasaan : const [],
         kebiasaanSelesai: hasil.keys.toSet(),
+        diam: haid.alarmMatiPada,
       ))
         if (alarmSholat || x['jenis'] == 'kebiasaan') x,
       ...susunPengingat(
@@ -259,6 +273,7 @@ class Pengendali extends ChangeNotifier {
         aktif: aktif,
         uang: uang,
         diri: diri,
+        haid: haid,
         adaSunnahHariIni: semuaSunnah[kunciTanggal(hariIni)]?.isNotEmpty ?? false,
         kebiasaan: kebiasaan,
         hasilKebiasaan: semuaHasil,

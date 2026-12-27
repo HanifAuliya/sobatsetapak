@@ -41,7 +41,7 @@ List<Notif> daftarNotif(Pengendali p) {
       bukaLembar<void>(c, tanggalPanjang(h), IsiHari(p, h)).ignore();
 
   final jadwal = p.jadwal(hari);
-  if (jadwal != null) {
+  if (jadwal != null && !p.haid.pada(hari)) {
     for (final w in Waktu.values) {
       final masuk = jadwal.masuk[w]!;
       if (masuk.isAfter(kini) || p.catatan.containsKey('${kunciTanggal(hari)}/${w.index}')) {
@@ -64,7 +64,7 @@ List<Notif> daftarNotif(Pengendali p) {
   }
   // Hari sebelum aplikasinya dipakai tidak dianggap terlewat.
   final tgl = kunciTanggal(kemarin);
-  if (p.catatan.keys.any((k) => k.compareTo('$tgl/9') < 0)) {
+  if (!p.haid.pada(kemarin) && p.catatan.keys.any((k) => k.compareTo('$tgl/9') < 0)) {
     final kosong = [
       for (final w in Waktu.values)
         if (!p.catatan.containsKey('$tgl/${w.index}')) w,

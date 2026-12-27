@@ -39,13 +39,14 @@ class _LayarMingguState extends State<LayarMinggu> {
     final d = <(int, String, String, bool, VoidCallback?)>[
       if (j != null)
         for (final w in Waktu.values)
-          (
-            _menit(j.masuk[w]!),
-            w.nama(h),
-            jam(j.masuk[w]!),
-            p.catatan.containsKey('$t/${w.index}'),
-            null,
-          ),
+          if (!p.haid.pada(h) || p.catatan.containsKey('$t/${w.index}'))
+            (
+              _menit(j.masuk[w]!),
+              w.nama(h),
+              jam(j.masuk[w]!),
+              p.catatan.containsKey('$t/${w.index}'),
+              null,
+            ),
       for (final k in p.kebiasaan.where((k) => k.aktif && k.pada(h)))
         (
           k.jamnya(h, j) == null ? 1440 : _menit(k.jamnya(h, j)!),

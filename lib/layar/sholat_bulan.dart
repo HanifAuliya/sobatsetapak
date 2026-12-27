@@ -46,6 +46,7 @@ class _LayarTrackerState extends State<LayarTracker> {
         ? urut[0]
         : null;
     final lewat = hari.fold(0, (x, h) {
+      if (p.haid.pada(h)) return x + p.sholatTercatat(h);
       final j = h == p.hariIni ? p.jadwal(h) : null;
       return x +
           (j == null ? 5 : Waktu.values.where((w) => !j.masuk[w]!.isAfter(p.sekarang())).length);

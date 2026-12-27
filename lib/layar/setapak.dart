@@ -149,6 +149,11 @@ List<Cek> cekMinggu(Pengendali p) {
   if (p.lokasi != null) {
     var lewat = 0, isi = 0;
     for (final x in hari) {
+      if (p.haid.pada(x)) {
+        lewat += p.sholatTercatat(x);
+        isi += p.sholatTercatat(x);
+        continue;
+      }
       final j = p.jadwal(x)!;
       for (final w in Waktu.values) {
         if (j.masuk[w]!.isAfter(p.sekarang())) continue;

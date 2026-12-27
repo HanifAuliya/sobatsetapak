@@ -196,6 +196,26 @@ class Belanja {
 }
 
 /// Semua catatan uang. Saldo dan sisa aman selalu dihitung dari transaksi.
+/// Kalau tanggal gajian jatuh di Sabtu atau Minggu. Libur nasional tidak dihitung.
+enum AkhirPekan {
+  tetap('Tetap di tanggalnya'),
+  maju('Maju ke Jumat'),
+  mundur('Mundur ke Senin');
+
+  const AkhirPekan(this.nama);
+  final String nama;
+
+  DateTime geser(DateTime h) {
+    final lewat = h.weekday - DateTime.friday;
+    if (lewat <= 0 || this == tetap) return h;
+    return tambahHari(h, this == maju ? -lewat : 3 - lewat);
+  }
+}
+
+String sebutTanggalGajian(int n) => n >= 31 ? 'Hari terakhir bulan' : 'Tanggal $n';
+
+DateTime tambahJam(DateTime h, int jam) => DateTime(h.year, h.month, h.day, jam);
+
 class Uang extends ChangeNotifier {
   Uang(this.db, this.sekarang);
   final BasisData db;
@@ -212,7 +232,11 @@ class Uang extends ChangeNotifier {
   List<Belanja> belanja = [];
   int gaji = 0;
   int tanggalGajian = 1;
-  bool gajianOtomatis = true;
+  AkhirPekan akhirPekan = AkhirPekan.tetap;
+
+  /// Gaji dicatat sendiri mulai gajian pada atau setelah tanggal ini. Null berarti ditanya dulu.
+  DateTime? otomatisSejak;
+  int? dompetGaji;
   List<int> pembagian = [50, 20, 20, 10];
   int targetInfaq = 20000;
   Map<String, int> anggaran = {};
@@ -223,7 +247,12 @@ class Uang extends ChangeNotifier {
     final a = await db.pengaturan();
     gaji = int.parse(a['gaji'] ?? '0');
     tanggalGajian = int.parse(a['gajian_tanggal'] ?? '1');
-    gajianOtomatis = a['gajian_otomatis'] != '0';
+    akhirPekan = AkhirPekan.values.byName(a['gajian_akhir_pekan'] ?? 'tetap');
+    otomatisSejak = switch (a['gajian_otomatis_sejak']) {
+      final s? => DateTime.parse(s),
+      null => null,
+    };
+    dompetGaji = int.tryParse(a['gajian_dompet'] ?? '');
     pembagian = (a['pembagian'] ?? '50,20,20,10').split(',').map(int.parse).toList();
     targetInfaq = int.parse(a['infaq_target'] ?? '20000');
     anggaran = {
@@ -276,12 +305,30 @@ class Uang extends ChangeNotifier {
 
   // Hitungan ---------------------------------------------------------------
 
-  DateTime _gajianBulan(int tahun, int bulan) =>
-      DateTime(tahun, bulan, min(tanggalGajian, DateTime(tahun, bulan + 1, 0).day));
+  /// Tanggal 31 sekaligus berarti hari terakhir bulan.
+  DateTime _gajianBulan(int tahun, int bulan) => akhirPekan.geser(
+    DateTime(tahun, bulan, min(tanggalGajian, DateTime(tahun, bulan + 1, 0).day)),
+  );
 
-  DateTime _gajianSesudah(DateTime t) {
-    final ini = _gajianBulan(t.year, t.month);
-    return ini.isAfter(t) ? ini : _gajianBulan(t.year, t.month + 1);
+  /// Dimulai dari sebulan sebelumnya, karena geseran akhir pekan bisa menyeberang bulan.
+  DateTime _gajianSesudah(DateTime t) =>
+      [for (var i = -1; i <= 2; i++) _gajianBulan(t.year, t.month + i)]
+          .firstWhere((g) => g.isAfter(t));
+
+  DateTime _gajianTerakhir(DateTime t) =>
+      [for (var i = 1; i >= -1; i--) _gajianBulan(t.year, t.month + i)]
+          .firstWhere((g) => !g.isAfter(t));
+
+  /// Beberapa gajian sesudah hari ini, dengan aturan yang sedang dipilih atau yang dicoba.
+  List<DateTime> gajianBerikutnya(int n, {int? tanggal, AkhirPekan? aturan}) {
+    final u = Uang(db, sekarang)
+      ..tanggalGajian = tanggal ?? tanggalGajian
+      ..akhirPekan = aturan ?? akhirPekan;
+    final h = <DateTime>[];
+    while (h.length < n) {
+      h.add(u._gajianSesudah(h.isEmpty ? hariIni : h.last));
+    }
+    return h;
   }
 
   DateTime? get _gajiTerakhir => transaksi
@@ -294,9 +341,7 @@ class Uang extends ChangeNotifier {
   (DateTime, DateTime) get periode {
     final g = _gajiTerakhir;
     if (g != null) return (g, _gajianSesudah(tambahHari(g, 15)));
-    final ini = _gajianBulan(hariIni.year, hariIni.month);
-    final mulai = ini.isAfter(hariIni) ? _gajianBulan(hariIni.year, hariIni.month - 1) : ini;
-    return (mulai, _gajianSesudah(hariIni));
+    return (_gajianTerakhir(hariIni), _gajianSesudah(hariIni));
   }
 
   int get hariKeGajian => max(1, _selisih(hariIni, periode.$2));
@@ -440,6 +485,7 @@ class Uang extends ChangeNotifier {
       ..tetap = tetap
       ..gaji = gaji
       ..tanggalGajian = tanggalGajian
+      ..akhirPekan = akhirPekan
       ..pembagian = pembagian;
   }
 
@@ -453,11 +499,40 @@ class Uang extends ChangeNotifier {
 
   Future<void> _atur(String k, Object? v) => db.simpanPengaturan(k, v?.toString());
 
-  Future<void> simpanGaji(int n, {int? tanggal, bool? otomatis}) async {
+  Future<void> simpanGaji(int n, {int? tanggal}) async {
     await _atur('gaji', n);
     if (tanggal != null) await _atur('gajian_tanggal', tanggal);
-    if (otomatis != null) await _atur('gajian_otomatis', otomatis ? 1 : 0);
     await muat();
+  }
+
+  Future<void> simpanGajian({
+    required int tanggal,
+    required AkhirPekan aturan,
+    required bool otomatis,
+    int? dompetnya,
+  }) async {
+    await _atur('gajian_tanggal', tanggal);
+    await _atur('gajian_akhir_pekan', aturan.name);
+    await _atur('gajian_dompet', dompetnya);
+    // Gajian yang sudah lewat sebelum dinyalakan tidak ikut dicatat.
+    await _atur('gajian_otomatis_sejak', otomatis ? kunciTanggal(otomatisSejak ?? hariIni) : null);
+    await muat();
+  }
+
+  /// Mencatat gaji yang tanggalnya sudah tiba, kalau dipilih otomatis. Mengembalikan true kalau
+  /// ada yang dicatat.
+  Future<bool> catatGajiOtomatis() async {
+    final sejak = otomatisSejak;
+    if (sejak == null || gaji <= 0 || dompet.isEmpty) return false;
+    final tiba = _gajianTerakhir(hariIni), g = _gajiTerakhir;
+    // Gaji yang sudah dicatat sendiri beberapa hari lebih awal tidak dobel.
+    if (tiba.isBefore(sejak) || (g != null && g.isAfter(tambahHari(tiba, -15)))) return false;
+    final ke =
+        dompet.where((d) => d.id == dompetGaji).firstOrNull ??
+        dompet.where((d) => d.nama == 'Bank').firstOrNull ??
+        dompet.first;
+    await catatGaji(gaji, ke.id, pada: tiba == hariIni ? null : tambahJam(tiba, 9));
+    return true;
   }
 
   Future<void> simpanPembagian(List<int> p) async {
@@ -559,9 +634,9 @@ class Uang extends ChangeNotifier {
     await muat();
   }
 
-  Future<void> catatGaji(int jumlah, int ke) => catat(
+  Future<void> catatGaji(int jumlah, int ke, {DateTime? pada}) => catat(
     Transaksi(
-      pada: sekarang(),
+      pada: pada ?? sekarang(),
       jenis: Jenis.masuk,
       jumlah: jumlah,
       kategori: 'Gaji',
