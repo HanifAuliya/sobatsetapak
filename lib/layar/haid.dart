@@ -344,7 +344,7 @@ class _LayarHaidState extends State<LayarHaid> {
 
   bool _kira(DateTime h) {
     final x = p.haid;
-    if (x.berjalan != null) return !h.isAfter(x.kiraSelesai!);
+    if (x.berjalan != null && !h.isAfter(x.kiraSelesai!)) return true;
     final k = x.perkiraan;
     return k != null && !h.isBefore(k.dari) && !h.isAfter(tambahHari(k.tengah, x.lamanya - 1));
   }

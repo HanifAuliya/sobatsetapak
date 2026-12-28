@@ -113,6 +113,17 @@ void main() {
       expect(p.haid.berjalan?.mulaiWaktu, Waktu.ashar);
       expect(p.qadha[Waktu.ashar.index], 1);
       await lihat('jalan');
+      // Haid berikutnya tetap ditandai di bulan depan selama yang ini masih berjalan.
+      await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 4000));
+      await tunggu();
+      await t.ensureVisible(find.byTooltip('Bulan berikutnya'));
+      await tunggu();
+      await t.tap(find.byTooltip('Bulan berikutnya'));
+      await tunggu();
+      expect(find.text('Januari 2027'), findsOneWidget);
+      await lihat('jalan_depan', geser: false);
+      await t.tap(find.byTooltip('Bulan sebelumnya'));
+      await tunggu();
       await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 4000));
       await tunggu();
       await tekan('Catat hari ini');
