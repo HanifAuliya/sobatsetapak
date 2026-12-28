@@ -202,10 +202,7 @@ class _LayarHariIniState extends State<LayarHariIni> {
               Sambutan(() => bukaLembar<void>(context, 'Lokasi', PilihLokasi(p)))
             else
               _Puncak(Langit.pada(p.sekarang(), jadwal), selesai, total, libur: p.haid.sedang),
-            if (p.haid.nyala) ...[
-              const SizedBox(height: 12),
-              p.haid.berjalan != null ? KartuLibur(p) : KartuHaidNanti(p),
-            ],
+            if (p.haid.berjalan != null) ...[const SizedBox(height: 12), KartuLibur(p)],
             if (nyala(BagianUtama.catatan)) ..._catatan(),
             if (nyala(BagianUtama.uang)) ..._uang(),
             if (nyala(BagianUtama.jadwal)) ...[

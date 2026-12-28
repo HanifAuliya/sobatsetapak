@@ -99,19 +99,6 @@ void main() {
       await lihat('siap');
       nav.pop();
       await tunggu();
-      expect(find.text('Perkiraannya sekitar hari ini'), findsOneWidget);
-      // Pintasannya di Hari ini, disamarkan dan tidak, saat haidnya masih lama.
-      await t.runAsync(() => p.haid.simpanMasa(tgl(19), tgl(23)));
-      await lihat('pintasan_samar', geser: false);
-      expect(find.text('Catatan bulanan'), findsOneWidget);
-      await t.runAsync(() => p.haid.aturSamar(false));
-      await lihat('pintasan', geser: false);
-      expect(find.text('Haid berikutnya'), findsOneWidget);
-      await t.runAsync(() async {
-        await p.haid.aturSamar(true);
-        await p.haid.hapusMasa(p.haid.masa.first.id);
-      });
-      await tunggu();
       nav.push(MaterialPageRoute<void>(builder: (_) => LayarHaid(p))).ignore();
       await tunggu();
       await tekan('Haid mulai');

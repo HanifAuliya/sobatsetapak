@@ -54,7 +54,6 @@ void main() {
 
     // Jawabannya menyalakan menu haid, dan bisa diganti dari Profil.
     expect((p.kelamin, p.haid.nyala), (Kelamin.perempuan, true));
-    expect(find.text('Catatan bulanan'), findsOneWidget);
     await ketuk(t, find.byTooltip('Profil'));
     expect(find.text('Haid'), findsOneWidget);
     await ketuk(t, find.text('Ubah'));

@@ -215,32 +215,6 @@ class KartuLibur extends StatelessWidget {
   );
 }
 
-/// Jalan pintas ke menu haid di luar masa haid. Tidak menyebut haid kalau disamarkan.
-class KartuHaidNanti extends StatelessWidget {
-  const KartuHaidNanti(this.p, {super.key});
-  final Pengendali p;
-
-  @override
-  Widget build(BuildContext context) {
-    final x = p.haid, k = x.perkiraan;
-    return KartuLibur(
-      p,
-      judulnya: x.samar
-          ? 'Catatan bulanan'
-          : k == null
-          ? 'Catatan haid'
-          : 'Haid berikutnya',
-      ket: k == null
-          ? 'Ketuk untuk mulai mencatat'
-          : p.hariIni.isAfter(k.sampai)
-          ? 'Sudah lewat dari perkiraan'
-          : !p.hariIni.isBefore(k.dari)
-          ? 'Perkiraannya sekitar hari ini'
-          : '${_rentang(k.dari, k.sampai)}, ${selisihHari(p.hariIni, k.tengah)} hari lagi',
-    );
-  }
-}
-
 /// Isi layar Sholat selama haid.
 class SholatLibur {
   const SholatLibur(this.p);
