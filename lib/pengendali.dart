@@ -361,4 +361,10 @@ class Pengendali extends ChangeNotifier {
     namaAzan = await android.pilihAzan() ?? namaAzan;
     notifyListeners();
   }
+
+  Future<void> azanBawaan() async {
+    await android.azanBawaan();
+    namaAzan = await android.namaAzan();
+    notifyListeners();
+  }
 }

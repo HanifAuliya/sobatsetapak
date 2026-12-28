@@ -56,6 +56,22 @@ void main() {
     expect(await db.pengaturan(), {'nama': 'Hanif'});
   });
 
+  test('nada biasa dari cadangan lama jadi azan, yang baru tidak diubah', () async {
+    final db = await kosong();
+    addTearDown(db.tutup);
+    for (final (versi, suara) in [(5, Suara.azan), (6, Suara.nada)]) {
+      await db.impor({
+        'versi': versi,
+        'tabel': {
+          'atur_alarm': [
+            {'waktu': 3, 'suara': 'nada', 'awal': 10, 'ulang': 1, 'koreksi': 0},
+          ],
+        },
+      });
+      expect((await db.aturAlarm())[Waktu.maghrib]!.suara, suara);
+    }
+  });
+
   test('PIN dicocokkan tanpa menyimpan angkanya', () async {
     final s = await hasilPin('1234');
     expect(s, isNot(contains('1234')));

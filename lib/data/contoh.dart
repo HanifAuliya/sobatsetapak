@@ -18,6 +18,9 @@ class AlarmContoh extends AlarmAndroid {
   Future<List<(String, Waktu, Status)>> ambilCatatan() async => [];
 
   @override
+  Future<void> azanBawaan() async {}
+
+  @override
   Future<String?> pilihAzan() async => null;
 
   @override

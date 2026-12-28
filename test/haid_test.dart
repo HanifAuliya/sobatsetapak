@@ -91,6 +91,14 @@ void main() {
     expect((p.haid.rataSiklus, p.haid.rataLama), (29, 7));
     final k = p.haid.perkiraan!;
     expect((k.tengah, k.dari, k.sampai), (tgl(27), tgl(25), tgl(29)));
+    expect(
+      [for (final s in p.haid.subur) (s.dari, s.ovulasi)],
+      [(tgl(8), tgl(13)), (DateTime(2027, 1, 6), DateTime(2027, 1, 11))],
+    );
+    expect((p.haid.subur.first.pada(tgl(7)), p.haid.subur.first.pada(tgl(13))), (false, true));
+    kini = DateTime(2026, 12, 30, 8);
+    expect(p.haid.subur, isEmpty);
+    kini = DateTime(2026, 12, 10, 8);
     await p.muat();
     final ingat = android.terpasang.singleWhere((x) => x['waktu'] == 50007);
     expect(ingat['tanggal'], '2026-12-23');
@@ -216,6 +224,7 @@ void main() {
             ...sql.split(';\n').where((s) => s.trim().isNotEmpty),
             "INSERT INTO pengaturan VALUES ('gajian_tanggal', '25')",
             "INSERT INTO sholat_wajib VALUES ('2026-12-24', 0, 'awal', 1)",
+            "INSERT INTO atur_alarm VALUES (0, 'nada', 5, 1, 2), (1, 'getar', 10, 1, 0)",
           ]) {
             await db.execute(s);
           }
@@ -228,6 +237,11 @@ void main() {
     await q.muat();
     expect((q.uang.tanggalGajian, q.uang.akhirPekan), (25, AkhirPekan.tetap));
     expect(q.catatan['2026-12-24/0'], Status.awal);
+    // Nada biasa jadi azan, pilihan lain dan koreksi menitnya tetap.
+    expect(
+      (q.atur[Waktu.subuh]!.suara, q.atur[Waktu.subuh]!.koreksi, q.atur[Waktu.dzuhur]!.suara),
+      (Suara.azan, 2, Suara.getar),
+    );
     expect(q.haid.nyala, isFalse);
     expect(q.haid.masa, isEmpty);
     await q.haid.simpanMasa(DateTime(2026, 12, 1), DateTime(2026, 12, 6));

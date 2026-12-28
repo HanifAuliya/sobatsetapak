@@ -95,6 +95,8 @@ void main() {
     await t.pump();
     await ketuk(t, find.text('Sholat'));
     await ketuk(t, find.text('Atur alarm'));
+    expect(find.text('Azan bawaan'), findsOneWidget);
+    await expectLater(find.byType(Aplikasi), matchesGoldenFile('gambar/atur_alarm_azan.png'));
     await ketuk(t, find.text('Maghrib').last);
     await ketuk(t, find.text('Getar'));
     await ketuk(t, find.byTooltip('Tambah'));

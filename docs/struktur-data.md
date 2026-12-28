@@ -9,7 +9,7 @@ teks `YYYY-MM-DD` menurut jam HP. Uang disimpan sebagai bilangan bulat rupiah.
 |---|---|
 | `pengaturan` | Pasangan kunci dan isi, misalnya lokasi |
 | `sholat_wajib` | Satu baris per tanggal dan waktu, status `awal`, `dalam`, atau `qadha` |
-| `atur_alarm` | Suara, pengingat, dan koreksi menit tiap waktu |
+| `atur_alarm` | Suara (bawaannya azan sejak versi 6), pengingat, dan koreksi menit tiap waktu |
 | `sunnah` | Daftar sunnah yang dilacak |
 | `sunnah_catatan` | Sunnah yang dikerjakan per tanggal |
 

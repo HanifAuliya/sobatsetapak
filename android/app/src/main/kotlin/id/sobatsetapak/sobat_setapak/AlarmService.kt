@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.util.Log
 
 /** Membunyikan alarm sampai dimatikan, azannya selesai, atau batas waktunya habis. */
 class AlarmService : Service() {
@@ -56,26 +57,34 @@ class AlarmService : Service() {
         } else {
             startForeground(Notif.ID_ALARM, n)
         }
-        bunyikan(a.suara)
+        bunyikan(a)
         return START_NOT_STICKY
     }
 
-    private fun bunyikan(suara: String) {
+    private fun bunyikan(a: Alarm) {
         hentikan()
-        if (suara == "getar") {
+        if (a.suara == "getar") {
             getar()
             handler.postDelayed({ stopSelf() }, 60_000)
             return
         }
-        val azan = if (suara == "azan") Jadwal.azanUri(this) else null
-        if (azan == null || !putar(Uri.parse(azan), false)) {
-            // File azan bisa saja sudah dihapus dari HP, jadi selalu ada nada cadangan.
-            if (!putar(Uri.parse("android.resource://$packageName/${R.raw.nada}"), true)) getar()
+        if (a.suara != "azan" || !putarAzan(a.waktu)) {
+            if (!putar(bawaan(R.raw.nada), true)) getar()
             handler.postDelayed({ stopSelf() }, 2 * 60_000)
         } else {
             handler.postDelayed({ stopSelf() }, 8 * 60_000)
         }
     }
+
+    /** File pilihan pengguna bisa saja sudah dihapus dari HP, jadi azan bawaan jadi cadangannya. */
+    private fun putarAzan(waktu: Int): Boolean {
+        val pilihan = Jadwal.azanUri(this)
+        if (pilihan != null && putar(Uri.parse(pilihan), false)) return true
+        // Azan Subuh punya kalimat tambahan, jadi rekamannya sendiri.
+        return putar(bawaan(if (waktu == 0) R.raw.azan_subuh else R.raw.azan), false)
+    }
+
+    private fun bawaan(id: Int): Uri = Uri.parse("android.resource://$packageName/$id")
 
     private fun putar(uri: Uri, ulang: Boolean): Boolean {
         val p = MediaPlayer()
@@ -92,6 +101,8 @@ class AlarmService : Service() {
             p.setOnCompletionListener { stopSelf() }
             p.prepare()
             p.start()
+            // Dibaca tool/uji_alarm.sh untuk memastikan rekaman yang benar yang bunyi.
+            Log.i("SobatAlarm", "bunyi ${p.duration / 1000} detik")
             player = p
             true
         } catch (e: Exception) {

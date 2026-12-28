@@ -46,6 +46,14 @@ class PerkiraanHaid {
   DateTime get sampai => tambahHari(tengah, longgar);
 }
 
+/// Perkiraan enam hari subur: lima hari sebelum ovulasi dan hari ovulasinya.
+class MasaSubur {
+  const MasaSubur(this.ovulasi);
+  final DateTime ovulasi;
+  DateTime get dari => tambahHari(ovulasi, -5);
+  bool pada(DateTime h) => !h.isBefore(dari) && !h.isAfter(ovulasi);
+}
+
 int selisihHari(DateTime a, DateTime b) =>
     DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 
@@ -256,6 +264,16 @@ class Haid extends ChangeNotifier {
     final s = siklus;
     final beda = s.length < 2 ? 0 : (s.reduce(max) - s.reduce(min)) / 2;
     return PerkiraanHaid(tambahHari(masa.first.mulai, jaraknya), beda.ceil().clamp(2, 7));
+  }
+
+  /// Siklus ini dan sesudahnya. Ovulasi dihitung mundur 14 hari dari perkiraan haid berikutnya.
+  /// Kosong kalau haidnya sudah lewat dari perkiraan, karena hitungannya tidak berlaku lagi.
+  List<MasaSubur> get subur {
+    final k = perkiraan;
+    if (k == null || hariIni.isAfter(k.sampai)) return const [];
+    return [
+      for (final n in [0, jaraknya]) MasaSubur(tambahHari(k.tengah, n - 14)),
+    ];
   }
 
   int get sisaPuasa => max(0, hutangPuasa - gantiPuasa.length);

@@ -26,7 +26,7 @@ class Sunnah {
 class BasisData {
   BasisData(this._db);
   final Database _db;
-  static const versi = 5;
+  static const versi = 6;
 
   static Future<BasisData> buka({DatabaseFactory? pabrik, String? lokasi}) async {
     final f = pabrik ?? databaseFactory;
@@ -52,7 +52,12 @@ class BasisData {
     if (dari < 3) await _versi3(db);
     if (dari < 4) await _versi4(db);
     if (dari < 5) await _versi5(db);
+    if (dari < 6) await _versi6(db);
   }
+
+  /// Dulu nada biasa itu bawaannya. Sejak ada azan bawaan, sholat wajib berbunyi azan.
+  static Future<void> _versi6(DatabaseExecutor db) =>
+      db.update('atur_alarm', {'suara': Suara.azan.name}, where: "suara = 'nada'");
 
   static Future<void> _versi5(Database db) async {
     await db.execute('''
@@ -259,6 +264,7 @@ class BasisData {
           await t.insert(n, (b as Map).cast<String, Object?>());
         }
       }
+      if (v < 6) await _versi6(t);
     });
   }
 

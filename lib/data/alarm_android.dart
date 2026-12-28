@@ -42,11 +42,18 @@ class AlarmAndroid {
   Future<void> bukaIzin(String jenis) => _k.invokeMethod('bukaIzin', jenis);
 
   Future<void> coba({
+    required Waktu waktu,
     required String nama,
     required String jam,
     required Suara suara,
     required int detik,
-  }) => _k.invokeMethod('coba', {'nama': nama, 'jam': jam, 'suara': suara.name, 'detik': detik});
+  }) => _k.invokeMethod('coba', {
+    'waktu': waktu.index,
+    'nama': nama,
+    'jam': jam,
+    'suara': suara.name,
+    'detik': detik,
+  });
 
   /// Membuka pemilih tempat simpan. False kalau dibatalkan.
   Future<bool> simpanBerkas(String nama, String mime, Uint8List isi) async =>
@@ -61,6 +68,7 @@ class AlarmAndroid {
       await _k.invokeMethod<bool>('kunciHp', cek) ?? false;
 
   Future<String?> namaAzan() => _k.invokeMethod<String>('namaAzan');
+  Future<void> azanBawaan() => _k.invokeMethod('azanBawaan');
   Future<String?> pilihAzan() => _k.invokeMethod<String>('pilihAzan');
 }
 

@@ -728,8 +728,8 @@ class Kalender extends StatelessWidget {
     this.kira,
   });
 
-  /// Perkiraan di hari yang belum datang, merah muda bergaris putus.
-  final bool Function(DateTime)? kira;
+  /// Perkiraan di hari yang belum datang: warna kotak, tulisan, dan garis putusnya.
+  final (Color, Color, Color)? Function(DateTime)? kira;
 
   /// Jadwal yang belum dikerjakan, digambar bergaris putus.
   final bool Function(DateTime)? putus;
@@ -812,9 +812,9 @@ class Kalender extends StatelessWidget {
 
   Widget _kotak(DateTime h) {
     final nanti = h.isAfter(hariIni);
-    final mungkin = nanti && (kira?.call(h) ?? false);
-    final (latar, teks) = mungkin
-        ? (Warna.haidMuda, Warna.teks)
+    final mungkin = nanti ? kira?.call(h) : null;
+    final (latar, teks) = mungkin != null
+        ? (mungkin.$1, mungkin.$2)
         : nanti
         ? (Colors.white, Warna.teksRedup)
         : warna(h);
@@ -831,8 +831,8 @@ class Kalender extends StatelessWidget {
         customBorder: bentuk,
         onTap: nanti || tap == null ? null : () => tap!(h),
         child: CustomPaint(
-          painter: mungkin
-              ? const _TepiPutus(Warna.haid)
+          painter: mungkin != null
+              ? _TepiPutus(mungkin.$3)
               : putus?.call(h) ?? false
               ? const _TepiPutus()
               : null,
@@ -841,7 +841,7 @@ class Kalender extends StatelessWidget {
                 (nanti ? null : isinya?.call(h)) ??
                 Text(
                   '${h.day}',
-                  style: isi(15, tebal: nanti && !mungkin ? 400 : 700, warna: teks),
+                  style: isi(15, tebal: nanti && mungkin == null ? 400 : 700, warna: teks),
                 ),
           ),
         ),
