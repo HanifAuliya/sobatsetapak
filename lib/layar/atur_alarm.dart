@@ -36,6 +36,7 @@ class _LembarAturAlarmState extends State<LembarAturAlarm> {
     final pesan = ScaffoldMessenger.of(context);
     final t = widget.p.sekarang().add(const Duration(seconds: 15));
     await widget.p.android.coba(
+      waktu: _w,
       nama: _w.nama(widget.p.hariIni),
       jam: jam(t),
       suara: _a.suara,
@@ -77,15 +78,36 @@ class _LembarAturAlarmState extends State<LembarAturAlarm> {
             padding: const EdgeInsets.only(bottom: 18),
             child: ListenableBuilder(
               listenable: widget.p,
-              builder: (_, _) => _Kotak(
-                judul: widget.p.namaAzan ?? 'Belum ada file azan',
-                ket: widget.p.namaAzan == null
-                    ? 'Pilih file azan dari HP. Selama kosong, yang bunyi nada biasa.'
-                    : 'Dipakai untuk semua waktu bersuara azan',
-                kanan: TextButton(
-                  onPressed: widget.p.pilihAzan,
-                  child: Text('Pilih', style: isi(15, tebal: 700)),
-                ),
+              builder: (_, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Kotak(
+                    judul: widget.p.namaAzan ?? 'Azan bawaan',
+                    ket: widget.p.namaAzan == null
+                        ? 'Subuh memakai azan Subuh. Bisa diganti file dari HP.'
+                        : 'Dipakai untuk semua waktu bersuara azan',
+                    kanan: TextButton(
+                      onPressed: widget.p.pilihAzan,
+                      child: Text('Ganti', style: isi(15, tebal: 700)),
+                    ),
+                  ),
+                  if (widget.p.namaAzan != null)
+                    TextButton(
+                      onPressed: widget.p.azanBawaan,
+                      child: Text('Pakai azan bawaan', style: isi(15, tebal: 700)),
+                    )
+                  else
+                    // Lisensi azan Subuh mewajibkan pembuat dan perubahannya disebut.
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Rekaman: Asim Javed (CC0). Subuh: Besim Azemi, Islamic Center Malmö '
+                        '(CC BY 3.0, creativecommons.org/licenses/by/3.0), dipotong dan '
+                        'volumenya disamakan.',
+                        style: isi(13, warna: Warna.teksRedup),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

@@ -27,7 +27,7 @@ enum Suara {
 }
 
 class AturAlarm {
-  const AturAlarm({this.suara = Suara.nada, this.awal = 10, this.ulang = true, this.koreksi = 0});
+  const AturAlarm({this.suara = Suara.azan, this.awal = 10, this.ulang = true, this.koreksi = 0});
 
   final Suara suara;
 

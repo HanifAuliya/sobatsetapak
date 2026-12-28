@@ -142,6 +142,9 @@ object Jadwal {
     fun simpanAzan(c: Context, uri: String, nama: String) =
         pref(c).edit().putString("azan", uri).putString("azanNama", nama).commit()
 
+    /** Kembali ke azan bawaan. */
+    fun hapusAzan(c: Context) = pref(c).edit().remove("azan").remove("azanNama").commit()
+
     fun namaAzan(c: Context): String? = pref(c).getString("azanNama", null)
 }
 

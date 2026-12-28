@@ -344,14 +344,25 @@ class _LayarHaidState extends State<LayarHaid> {
 
   bool _kira(DateTime h) {
     final x = p.haid;
-    if (x.berjalan != null) return !h.isAfter(x.kiraSelesai!);
+    if (x.berjalan != null && !h.isAfter(x.kiraSelesai!)) return true;
     final k = x.perkiraan;
     return k != null && !h.isBefore(k.dari) && !h.isAfter(tambahHari(k.tengah, x.lamanya - 1));
+  }
+
+  /// Warna masa subur, hari ovulasinya lebih tua. Null kalau bukan.
+  (Color, Color)? _subur(DateTime h) {
+    final s = p.haid.subur.where((s) => s.pada(h)).firstOrNull;
+    return s == null
+        ? null
+        : h == s.ovulasi
+        ? (Warna.hijauTua, Colors.white)
+        : (Warna.ubinHijau, Warna.teks);
   }
 
   @override
   Widget build(BuildContext context) => Halaman(p, 'Haid', (context) {
     final x = p.haid, k = x.perkiraan, m = x.berjalan;
+    final subur = x.subur.where((s) => !s.ovulasi.isBefore(p.hariIni)).firstOrNull;
     return [
       if (m != null)
         _HariKe(
@@ -403,20 +414,28 @@ class _LayarHaidState extends State<LayarHaid> {
       Kalender(
         _bulan,
         p.hariIni,
-        warna: (h) =>
-            x.masaPada(h) == null ? (Warna.dasar, Warna.teks) : (Warna.haid, Colors.white),
-        kira: _kira,
+        warna: (h) => x.masaPada(h) != null
+            ? (Warna.haid, Colors.white)
+            : _subur(h) ?? (Warna.dasar, Warna.teks),
+        kira: (h) {
+          if (_kira(h)) return (Warna.haidMuda, Warna.teks, Warna.haid);
+          final s = _subur(h);
+          return s == null ? null : (s.$1, s.$2, Warna.hijauTua);
+        },
         tap: (h) => x.masaPada(h) == null
             ? pesan(context, 'Tanggal ini di luar catatan. Tambah lewat Riwayat haid.')
             : _catat(h),
       ),
       const SizedBox(height: 10),
-      const Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      const Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 18,
+        runSpacing: 6,
         children: [
           Tanda(Warna.haid, 'Tercatat'),
-          SizedBox(width: 18),
-          Tanda(Warna.haidMuda, 'Perkiraan', tepi: Warna.haid),
+          Tanda(Warna.haidMuda, 'Perkiraan haid', tepi: Warna.haid),
+          Tanda(Warna.ubinHijau, 'Masa subur', tepi: Warna.hijauTua),
+          Tanda(Warna.hijauTua, 'Ovulasi'),
         ],
       ),
       if (m != null && k != null) ...[
@@ -429,6 +448,19 @@ class _LayarHaidState extends State<LayarHaid> {
                 ? 'Dari perkiraanmu, ${x.jaraknya} hari'
                 : 'Dari rata-rata ${x.jaraknya} hari',
             lambang: const (Gambar.kal, Warna.haidMuda),
+          ),
+        ]),
+      ],
+      if (subur != null) ...[
+        const SubJudul('Perkiraan masa subur'),
+        Kartu([
+          BarisNilai(
+            _rentang(subur.dari, subur.ovulasi),
+            '',
+            ket: subur.pada(p.hariIni)
+                ? 'Hari ini masuk masa subur. Ovulasi sekitar ${tanggalPendek(subur.ovulasi)}'
+                : 'Ovulasi sekitar ${tanggalPendek(subur.ovulasi)}',
+            lambang: const (Gambar.kal, Warna.ubinHijau),
           ),
         ]),
       ],
@@ -451,7 +483,8 @@ class _LayarHaidState extends State<LayarHaid> {
         ),
       ]),
       const Keterangan(
-        'Perkiraan ini hitungan rata-rata, bukan nasihat kesehatan dan bukan alat KB.',
+        'Haid dan masa subur di sini hitungan rata-rata, jadi bisa meleset beberapa hari. '
+        'Bukan nasihat kesehatan dan bukan alat KB.',
       ),
     ];
   });

@@ -241,6 +241,18 @@ class Pengendali extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Null kalau belum dijawab.
+  Kelamin? get kelamin => Kelamin.values.asNameMap()[pengaturan['kelamin']];
+
+  /// Menu haid ikut menyala atau mati. Catatan haid yang sudah ada tetap tersimpan.
+  Future<void> aturKelamin(Kelamin k) async {
+    if (k == kelamin) return;
+    await simpanPengaturan('kelamin', k.name);
+    await haid.nyalakan(k == Kelamin.perempuan);
+    await _pasang();
+    notifyListeners();
+  }
+
   Future<void> simpanKebiasaan(Kebiasaan k) async {
     await db.simpanKebiasaan(k);
     kebiasaan = await db.kebiasaan();
@@ -359,6 +371,12 @@ class Pengendali extends ChangeNotifier {
 
   Future<void> pilihAzan() async {
     namaAzan = await android.pilihAzan() ?? namaAzan;
+    notifyListeners();
+  }
+
+  Future<void> azanBawaan() async {
+    await android.azanBawaan();
+    namaAzan = await android.namaAzan();
     notifyListeners();
   }
 }

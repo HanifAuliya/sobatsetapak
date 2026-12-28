@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/haid.dart';
 import '../data/jadwal.dart';
 import '../data/kebiasaan.dart';
 import '../data/uang.dart';
@@ -33,6 +34,7 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
   bool _sibuk = false;
 
   late final _nama = TextEditingController(text: p.nama);
+  late Kelamin? _kelamin = p.kelamin;
   final _impian = TextEditingController();
 
   /// Null berarti pengaturan alarm yang sudah ada tidak diubah.
@@ -90,10 +92,14 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
     _lanjut();
   }
 
+  /// Null kalau suara tiap waktunya berbeda-beda.
+  Suara? get _suaraTerpilih => _suara ?? p.atur.values.map((a) => a.suara).toSet().singleOrNull;
+
   Future<void> _selesai() async {
     if (_sibuk) return;
     setState(() => _sibuk = true);
     await p.simpanNama(_nama.text.trim());
+    if (_kelamin != null) await p.aturKelamin(_kelamin!);
     if (_impian.text.trim().isNotEmpty) {
       await p.diri.simpanImpian({'nama': _impian.text.trim()});
     }
@@ -251,6 +257,8 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
                 : 'Nanti aku sapa kamu “Halo, $n”.',
             style: isi(15, warna: Warna.teksRedup),
           ),
+          const SizedBox(height: 18),
+          PilihKelamin(_kelamin, (k) => setState(() => _kelamin = k)),
         ];
       case 2:
         return [
@@ -307,18 +315,17 @@ class _LayarAwalState extends State<LayarAwal> with WidgetsBindingObserver {
           Bagian(
             'Suara alarm',
             Pilihanku(
-              const [Suara.nada, Suara.azan, Suara.getar],
+              const [Suara.azan, Suara.nada, Suara.getar],
               (s) => s.nama,
-              aktif: (s) =>
-                  s == (_suara ?? (p.atur.values.map((a) => a.suara).toSet().singleOrNull)),
+              aktif: (s) => s == _suaraTerpilih,
               tap: (s) => setState(() => _suara = s),
             ),
           ),
-          if (_suara == Suara.azan) ...[
+          if (_suaraTerpilih == Suara.azan) ...[
             Kartu([
               BarisMenu(
-                'File azan',
-                p.namaAzan ?? 'Pilih dari HP. Sebelum dipilih, yang bunyi nada biasa.',
+                'Rekaman azan',
+                p.namaAzan ?? 'Azan bawaan. Ketuk kalau mau pakai file sendiri.',
                 p.pilihAzan,
               ),
             ]),

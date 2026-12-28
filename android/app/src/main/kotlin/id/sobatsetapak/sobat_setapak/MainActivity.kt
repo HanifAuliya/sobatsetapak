@@ -48,7 +48,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "coba" -> {
                     val a = Alarm(
-                        System.currentTimeMillis() + (m.argument<Int>("detik")!! * 1000L), "", 0,
+                        System.currentTimeMillis() + (m.argument<Int>("detik")!! * 1000L), "", m.argument<Int>("waktu")!!,
                         m.argument<String>("nama")!!, m.argument<String>("jam")!!, "masuk",
                         m.argument<String>("suara")!!, "Ini alarm percobaan",
                     )
@@ -56,6 +56,10 @@ class MainActivity : FlutterActivity() {
                     r.success(null)
                 }
                 "namaAzan" -> r.success(Jadwal.namaAzan(this))
+                "azanBawaan" -> {
+                    Jadwal.hapusAzan(this)
+                    r.success(null)
+                }
                 "pilihAzan" -> {
                     tungguAzan?.success(null)
                     tungguAzan = r

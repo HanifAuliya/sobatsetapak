@@ -27,9 +27,15 @@ sleep 1
 
 DETIK=$(adb shell date +%s | tr -d '\r')
 AT=$(( (DETIK + 40) * 1000 ))
+# Azan Subuh diuji di satu versi Android, azan biasa di versi lainnya.
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35 ]; then
+  WAKTU=0 NAMA=Subuh PANJANG=222
+else
+  WAKTU=3 NAMA=Maghrib PANJANG=194
+fi
 cat > /tmp/alarm.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map><string name="daftar">[{&quot;at&quot;:$AT,&quot;tanggal&quot;:&quot;2026-12-24&quot;,&quot;waktu&quot;:3,&quot;nama&quot;:&quot;Maghrib&quot;,&quot;jam&quot;:&quot;18.17&quot;,&quot;jenis&quot;:&quot;masuk&quot;,&quot;suara&quot;:&quot;nada&quot;,&quot;isi&quot;:&quot;Waktunya sholat Maghrib&quot;}]</string></map>
+<map><string name="daftar">[{&quot;at&quot;:$AT,&quot;tanggal&quot;:&quot;2026-12-24&quot;,&quot;waktu&quot;:$WAKTU,&quot;nama&quot;:&quot;$NAMA&quot;,&quot;jam&quot;:&quot;18.17&quot;,&quot;jenis&quot;:&quot;masuk&quot;,&quot;suara&quot;:&quot;azan&quot;,&quot;isi&quot;:&quot;Waktunya sholat $NAMA&quot;}]</string></map>
 X
 DIR=/data/data/$P/shared_prefs
 adb shell mkdir -p $DIR
@@ -57,4 +63,6 @@ adb exec-out screencap -p > "$HASIL/bunyi.png"
 adb logcat -d -b crash | tee "$HASIL/crash.txt"
 grep -q "isForeground=true" "$HASIL/layanan.txt" || { echo "GAGAL: alarm tidak bunyi"; adb logcat -d | grep -iE "$P|sobat" | tail -60; exit 1; }
 adb shell dumpsys activity activities | grep -q "AlarmActivity" || { echo "GAGAL: layar alarm tidak muncul"; exit 1; }
-echo "LULUS: alarm bunyi dan layarnya muncul"
+adb logcat -d -s SobatAlarm | tee "$HASIL/suara.txt"
+grep -q "bunyi $PANJANG detik" "$HASIL/suara.txt" || { echo "GAGAL: yang bunyi bukan azan $NAMA"; exit 1; }
+echo "LULUS: azan $NAMA bunyi dan layarnya muncul"

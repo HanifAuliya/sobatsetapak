@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/haid.dart';
 import '../data/kebiasaan.dart';
 import '../data/uang.dart';
 import '../pengendali.dart';
@@ -728,8 +729,8 @@ class Kalender extends StatelessWidget {
     this.kira,
   });
 
-  /// Perkiraan di hari yang belum datang, merah muda bergaris putus.
-  final bool Function(DateTime)? kira;
+  /// Perkiraan di hari yang belum datang: warna kotak, tulisan, dan garis putusnya.
+  final (Color, Color, Color)? Function(DateTime)? kira;
 
   /// Jadwal yang belum dikerjakan, digambar bergaris putus.
   final bool Function(DateTime)? putus;
@@ -812,9 +813,9 @@ class Kalender extends StatelessWidget {
 
   Widget _kotak(DateTime h) {
     final nanti = h.isAfter(hariIni);
-    final mungkin = nanti && (kira?.call(h) ?? false);
-    final (latar, teks) = mungkin
-        ? (Warna.haidMuda, Warna.teks)
+    final mungkin = nanti ? kira?.call(h) : null;
+    final (latar, teks) = mungkin != null
+        ? (mungkin.$1, mungkin.$2)
         : nanti
         ? (Colors.white, Warna.teksRedup)
         : warna(h);
@@ -831,8 +832,8 @@ class Kalender extends StatelessWidget {
         customBorder: bentuk,
         onTap: nanti || tap == null ? null : () => tap!(h),
         child: CustomPaint(
-          painter: mungkin
-              ? const _TepiPutus(Warna.haid)
+          painter: mungkin != null
+              ? _TepiPutus(mungkin.$3)
               : putus?.call(h) ?? false
               ? const _TepiPutus()
               : null,
@@ -841,7 +842,7 @@ class Kalender extends StatelessWidget {
                 (nanti ? null : isinya?.call(h)) ??
                 Text(
                   '${h.day}',
-                  style: isi(15, tebal: nanti && !mungkin ? 400 : 700, warna: teks),
+                  style: isi(15, tebal: nanti && mungkin == null ? 400 : 700, warna: teks),
                 ),
           ),
         ),
@@ -1021,5 +1022,28 @@ class Keterangan extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10),
     child: Text(teks, style: isi(15, warna: Warna.teksRedup)),
+  );
+}
+
+/// Boleh tidak dijawab.
+class PilihKelamin extends StatelessWidget {
+  const PilihKelamin(this.dipilih, this.ubah, {super.key});
+  final Kelamin? dipilih;
+  final ValueChanged<Kelamin> ubah;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Kamu', style: isi(15, tebal: 700)),
+      const SizedBox(height: 8),
+      Pilihanku(Kelamin.values, (k) => k.nama, aktif: (k) => k == dipilih, tap: ubah),
+      const SizedBox(height: 8),
+      Text(switch (dipilih) {
+        Kelamin.perempuan => 'Menu haid ikut menyala. Hari haid tidak dihitung bolong.',
+        Kelamin.lakiLaki => 'Menu haid tidak ditampilkan.',
+        null => 'Untuk mengatur menu haid. Boleh dilewati.',
+      }, style: isi(15, warna: Warna.teksRedup)),
+    ],
   );
 }
