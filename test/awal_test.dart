@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sobat_setapak/data/diri.dart';
+import 'package:sobat_setapak/data/haid.dart';
 import 'package:sobat_setapak/data/jadwal.dart';
 import 'package:sobat_setapak/layar/beranda.dart';
 import 'package:sobat_setapak/layar/catat_uang.dart';
@@ -23,6 +24,7 @@ void main() {
     await ketuk(t, find.text('Mulai satu langkah'));
     await t.enterText(find.byType(TextField), 'Hanif');
     await t.pump();
+    await ketuk(t, find.text('Perempuan'));
     await cocok('awal1');
     await ketuk(t, find.text('Lanjut'));
     await ketuk(t, find.text('Umrah'));
@@ -49,6 +51,18 @@ void main() {
     expect(p.uang.tetap.single.jumlah, 250000);
     expect(p.diri.gerakanAktif.single.nama, 'Push-up');
     expect(p.lokasi!.nama, 'Makassar');
+
+    // Jawabannya menyalakan menu haid, dan bisa diganti dari Profil.
+    expect((p.kelamin, p.haid.nyala), (Kelamin.perempuan, true));
+    expect(find.text('Catatan bulanan'), findsOneWidget);
+    await ketuk(t, find.byTooltip('Profil'));
+    expect(find.text('Haid'), findsOneWidget);
+    await ketuk(t, find.text('Ubah'));
+    await ketuk(t, find.text('Laki-laki'));
+    await cocok('tentang_kamu');
+    await ketuk(t, find.text('Simpan'));
+    expect((p.kelamin, p.haid.nyala), (Kelamin.lakiLaki, false));
+    expect(find.text('Haid'), findsNothing);
   });
 
   testWidgets('layar muat, lalu pesan kalau datanya gagal dibuka', (t) async {

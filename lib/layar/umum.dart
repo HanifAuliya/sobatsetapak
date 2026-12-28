@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/haid.dart';
 import '../data/kebiasaan.dart';
 import '../data/uang.dart';
 import '../pengendali.dart';
@@ -1021,5 +1022,28 @@ class Keterangan extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10),
     child: Text(teks, style: isi(15, warna: Warna.teksRedup)),
+  );
+}
+
+/// Boleh tidak dijawab.
+class PilihKelamin extends StatelessWidget {
+  const PilihKelamin(this.dipilih, this.ubah, {super.key});
+  final Kelamin? dipilih;
+  final ValueChanged<Kelamin> ubah;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Kamu', style: isi(15, tebal: 700)),
+      const SizedBox(height: 8),
+      Pilihanku(Kelamin.values, (k) => k.nama, aktif: (k) => k == dipilih, tap: ubah),
+      const SizedBox(height: 8),
+      Text(switch (dipilih) {
+        Kelamin.perempuan => 'Menu haid ikut menyala. Hari haid tidak dihitung bolong.',
+        Kelamin.lakiLaki => 'Menu haid tidak ditampilkan.',
+        null => 'Untuk mengatur menu haid. Boleh dilewati.',
+      }, style: isi(15, warna: Warna.teksRedup)),
+    ],
   );
 }

@@ -15,6 +15,14 @@ enum Deras {
   final String nama;
 }
 
+enum Kelamin {
+  perempuan('Perempuan'),
+  lakiLaki('Laki-laki');
+
+  const Kelamin(this.nama);
+  final String nama;
+}
+
 class Masa {
   const Masa(this.id, this.mulai, this.selesai, {this.mulaiWaktu, this.selesaiWaktu});
   final int id;

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/cadangan.dart';
+import '../data/haid.dart';
 import '../data/jadwal.dart';
 import '../data/kebiasaan.dart';
 import '../data/pengingat.dart';
@@ -67,13 +68,14 @@ class LayarProfil extends StatelessWidget {
           () => buka(context, LayarSunnah(p)),
           samping: p.sunnah.isEmpty ? 'Belum ada' : p.sunnah.map((s) => s.nama).join(', '),
         ),
-        BarisMenu(
-          'Haid',
-          '',
-          () => bukaHaid(context, p),
-          lambang: const (Gambar.tetes, Warna.haidMuda),
-          samping: p.haid.nyala ? 'Menyala' : 'Belum dinyalakan',
-        ),
+        if (p.kelamin != Kelamin.lakiLaki || p.haid.nyala)
+          BarisMenu(
+            'Haid',
+            '',
+            () => bukaHaid(context, p),
+            lambang: const (Gambar.tetes, Warna.haidMuda),
+            samping: p.haid.nyala ? 'Menyala' : 'Belum dinyalakan',
+          ),
       ]),
       const SubJudul('Uang'),
       Kartu([
@@ -216,11 +218,7 @@ class _KartuNama extends StatelessWidget {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => bukaLembar<void>(
-                        context,
-                        'Nama panggilan',
-                        SatuIsian('Mau dipanggil apa?', p.simpanNama, awal: p.nama ?? ''),
-                      ),
+                      onPressed: () => bukaLembar<void>(context, 'Tentang kamu', _TentangKamu(p)),
                       child: Text('Ubah', style: isi(15, tebal: 700, warna: Warna.kuning)),
                     ),
                   ],
@@ -650,6 +648,45 @@ class _HapusSemuaState extends State<_HapusSemua> {
       ),
       const SizedBox(height: 8),
       TombolBesar('Batal', utama: false, tap: () => Navigator.pop(context)),
+    ],
+  );
+}
+
+class _TentangKamu extends StatefulWidget {
+  const _TentangKamu(this.p);
+  final Pengendali p;
+
+  @override
+  State<_TentangKamu> createState() => _TentangKamuState();
+}
+
+class _TentangKamuState extends State<_TentangKamu> {
+  late final _nama = TextEditingController(text: widget.p.nama);
+  late Kelamin? _kelamin = widget.p.kelamin;
+
+  @override
+  void dispose() {
+    _nama.dispose();
+    super.dispose();
+  }
+
+  Future<void> _simpan() async {
+    await widget.p.simpanNama(_nama.text.trim());
+    if (_kelamin != null) await widget.p.aturKelamin(_kelamin!);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Bagian(
+        'Nama panggilan',
+        Isian(_nama, petunjuk: 'Mau dipanggil apa?', ubah: (_) => setState(() {})),
+      ),
+      PilihKelamin(_kelamin, (k) => setState(() => _kelamin = k)),
+      const SizedBox(height: 18),
+      TombolBesar('Simpan', tap: _nama.text.trim().isEmpty ? null : _simpan),
     ],
   );
 }
